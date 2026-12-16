@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 32" color="#18181B">
+  <title>airoboticsjob</title>
+  <g fill="currentColor">
+    <path d="M21 5h2v6h-2z"/>
+    <circle cx="22" cy="4.5" r="2.5"/>
+    <path fill-rule="evenodd" d="M17 9h10a7 7 0 0 1 7 7v3a7 7 0 0 1-7 7H17a7 7 0 0 1-7-7v-3a7 7 0 0 1 7-7Zm-.5 7v3a1.5 1.5 0 0 0 3 0v-3a1.5 1.5 0 0 0-3 0Zm8 0v3a1.5 1.5 0 0 0 3 0v-3a1.5 1.5 0 0 0-3 0Z"/>
+    <path d="M8 17C-9 37 15 30 32 17S43 0 29 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

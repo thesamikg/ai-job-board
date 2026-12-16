@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from "react";
+import BoardIcon from "../ui/BoardIcon";
 import { Logo } from "../ui";
 import { CATEGORY_OPTIONS } from "../../data/jobs";
 
-const FEATURED_CATEGORY_OPTIONS = CATEGORY_OPTIONS.filter((category) => (
-  [
-    "AI Engineering",
-    "AI/ML Engineering",
-    "Robotics Engineering",
-    "Autonomous Systems",
-    "AI Research",
-    "MLOps",
-  ].includes(category.name)
-));
+const fieldIcons = {
+  "AI Engineering": "cpu",
+  "Machine Learning": "brain-circuit",
+  "Robotics Engineering": "bot",
+  "Autonomous Systems": "radar",
+  "AI Research": "flask-conical",
+  MLOps: "workflow",
+};
+const FEATURED_CATEGORY_OPTIONS = CATEGORY_OPTIONS.filter(({ name }) => fieldIcons[name]);
 
 export default function Navbar({
   page,
@@ -65,16 +65,14 @@ export default function Navbar({
   return (
     <>
       <nav className="new-navbar">
-        <button className="nav-logo-button" onClick={() => goTo("home")} aria-label="Go to homepage">
-          <Logo />
-        </button>
+        <Logo onClick={() => goTo("home")} />
 
         <div className="nav-desktop new-nav-links">
           <button
             className={page === "jobs" ? "nav-link nav-link-active" : "nav-link"}
             onClick={() => goTo("jobs")}
           >
-            Find jobs
+            Find Jobs
           </button>
 
           <div className="nav-dropdown-wrap" ref={categoryRef}>
@@ -86,16 +84,16 @@ export default function Navbar({
               }}
               aria-expanded={categoryOpen}
             >
-              Browse fields <span className="nav-chevron">⌄</span>
+              Browse Fields <BoardIcon name="chevron-down" size={14} />
             </button>
             {categoryOpen && (
               <div className="nav-dropdown">
                 <span className="nav-dropdown-label">Explore specialist fields</span>
                 {FEATURED_CATEGORY_OPTIONS.map((category) => (
                   <button key={category.name} onClick={() => pickCategory(category.name)}>
-                    <span aria-hidden="true">{category.icon}</span>
+                    <BoardIcon name={fieldIcons[category.name]} />
                     <span>{category.name}</span>
-                    <i aria-hidden="true">→</i>
+                    <BoardIcon name="arrow-right" size={14} />
                   </button>
                 ))}
               </div>
@@ -123,7 +121,7 @@ export default function Navbar({
 
         <div className="nav-desktop new-nav-actions">
           {!isSignedIn ? (
-            <button className="nav-sign-in" onClick={() => goTo("login")}>Sign in</button>
+            <button className="nav-sign-in" onClick={() => goTo("login")}>Sign In</button>
           ) : (
             <div className="nav-profile-wrap" ref={profileRef}>
               <button
@@ -158,7 +156,7 @@ export default function Navbar({
           )}
           {(!isSignedIn || canPostJobs) && (
             <button className="coral-button nav-post-button" onClick={() => goTo("addJob")}>
-              Post a job
+              Post a Job
             </button>
           )}
         </div>
@@ -178,13 +176,14 @@ export default function Navbar({
       {menuOpen && (
         <div className="nav-mobile-menu">
           <div className="new-mobile-nav">
-            <button onClick={() => goTo("jobs")}>Find jobs <span>→</span></button>
+            <button onClick={() => goTo("jobs")}>Find Jobs <span>→</span></button>
             <div className="mobile-fields">
-              <span>Browse fields</span>
+              <span>Browse Fields</span>
               {FEATURED_CATEGORY_OPTIONS.map((category) => (
                 <button key={category.name} onClick={() => pickCategory(category.name)}>
-                  <span>{category.icon} {category.name}</span>
-                  <i>→</i>
+                  <BoardIcon name={fieldIcons[category.name]} />
+                  <span>{category.name}</span>
+                  <BoardIcon name="arrow-right" size={14} />
                 </button>
               ))}
             </div>
@@ -199,7 +198,7 @@ export default function Navbar({
             )}
             {(!isSignedIn || canPostJobs) && (
               <button className="coral-button mobile-post-button" onClick={() => goTo("addJob")}>
-                Post a job <span>→</span>
+                Post a Job <span>→</span>
               </button>
             )}
           </div>

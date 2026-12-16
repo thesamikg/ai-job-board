@@ -12,20 +12,20 @@ export default function EmailModal({ job, onClose, onSubmit }) {
   };
 
   return (
-    <div style={{
+    <div className="application-overlay" style={{
       position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", backdropFilter: "blur(8px)",
       display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 20,
     }} onClick={onClose}>
-      <div onClick={e => e.stopPropagation()} style={{
+      <div role="dialog" aria-modal="true" aria-label="Job application" onClick={e => e.stopPropagation()} style={{
         background: "#ffffff", border: "1px solid rgba(124,58,237,0.3)",
         borderRadius: 20, padding: 36, maxWidth: 420, width: "100%",
         boxShadow: "0 0 60px rgba(124,58,237,0.2), 0 32px 64px rgba(0,0,0,0.6)",
         position: "relative", overflow: "hidden"
       }}>
-        <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, #7c3aed, #2563eb, transparent)" }} />
+        <div className="application-decoration" style={{ position: "absolute", top: 0, left: 0, right: 0, height: 1, background: "linear-gradient(90deg, transparent, #7c3aed, #2563eb, transparent)" }} />
         {!submitted ? (
           <>
-            <div style={{ fontSize: 24, marginBottom: 8 }}>🚀</div>
+            <div className="application-decoration" style={{ fontSize: 24, marginBottom: 8 }}>🚀</div>
             <h3 style={{ fontFamily: "'Merriweather', serif", fontSize: 20, fontWeight: 800, color: "#0f172a", marginBottom: 8 }}>
               Apply to {job.company}
             </h3>
@@ -51,7 +51,7 @@ export default function EmailModal({ job, onClose, onSubmit }) {
                 style={{ accentColor: "#7c3aed", width: 16, height: 16 }} />
               <span style={{ fontSize: 13, color: "#64748b" }}>Get weekly AI & Robotics job alerts</span>
             </label>
-            <button onClick={handleSubmit} style={{
+            <button type="submit" onClick={handleSubmit} style={{
               width: "100%", padding: "13px 24px",
               background: "#2563eb",
               border: "1px solid #1d4ed8", borderRadius: 10, color: "#ffffff", fontSize: 14, fontWeight: 700,

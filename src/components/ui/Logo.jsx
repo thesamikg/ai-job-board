@@ -1,14 +1,7 @@
-export default function Logo() {
+export default function Logo({ onClick }) {
   return (
-    <div className="brand-logo">
-      <div className="brand-mark" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
-      <span className="logo-text">
-        AI<span>Robotics</span>Job
-      </span>
-    </div>
+    <button className="nav-logo-button" type="button" onClick={onClick} aria-label="airoboticsjob home">
+      <img className="brand-logo" src="/logo.svg" alt="airoboticsjob" width="188" height="32" />
+    </button>
   );
 }

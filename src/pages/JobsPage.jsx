@@ -1,8 +1,19 @@
 import { useState } from "react";
 import { JobCard, EmailModal } from "../components/job";
+import BoardFooter from "../components/layout/BoardFooter";
 import Navbar from "../components/layout/Navbar";
 import { Toast } from "../components/ui";
 import { ALL_SKILLS, CATEGORY_OPTIONS, EXPERIENCE_LEVEL_SUGGESTIONS } from "../data/jobs";
+
+import "../styles/board.css";
+
+const fields = {
+  "All Jobs": () => true,
+  "AI / ML": ({ category }) => /^(AI\b|ML|Machine Learning|Deep Learning|NLP|Computer Vision|Data Science)/i.test(category),
+  Robotics: ({ category }) => /^(Robotics|Embedded Systems|Control Systems|Autonomous Systems|SLAM)/i.test(category),
+  Research: ({ category, title }) => /research/i.test(category) || /\bresearch(er)?\b/i.test(title),
+  Remote: (job) => job.remote,
+};
 
 export default function JobsPage({
   jobsLoading, page, setPage, search, setSearch, filters, setFilters, filteredJobs,
@@ -29,8 +40,11 @@ export default function JobsPage({
     ...(filters.skills || []),
   ].filter(Boolean).length;
 
+  const [field, setField] = useState("All Jobs");
+  const results = isDirectoryHome ? filteredJobs.filter(fields[field]) : filteredJobs;
+
   return (
-    <div className="site-shell jobs-page-shell">
+    <div className={isDirectoryHome ? "site-shell board" : "site-shell jobs-page-shell"}>
       <Navbar
         page={page}
         setPage={setPage}
@@ -41,30 +55,57 @@ export default function JobsPage({
         onSelectCategory={onSelectCategory}
       />
 
-      <main className={`jobs-main${isDirectoryHome ? " directory-home-main" : ""}`}>
+      <main className={`jobs-main${isDirectoryHome ? " board-width directory-home-main" : ""}`}>
         {isDirectoryHome ? (
-          <section className="directory-home-heading">
-            <div>
-              <h1>AI &amp; robotics jobs for people building what’s next.</h1>
-              <p>Curated roles in artificial intelligence, machine learning, and robotics.</p>
+          <>
+            <header className="board-heading">
+              <h1>Find your next AI &amp; Robotics job.</h1>
+              <p>Discover opportunities at the forefront of technology.</p>
+            </header>
+            <form className="board-search" role="search" onSubmit={(event) => {
+              event.preventDefault();
+              document.getElementById("board-results")?.focus();
+            }}>
+              <label>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+                <input type="search" value={search.title} placeholder="Job title, skill or company"
+                  aria-label="Search jobs" onChange={(event) => setSearch({ ...search, title: event.target.value })} />
+              </label>
+              <label>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+                <input type="search" value={search.location} placeholder="Location"
+                  aria-label="Search by location" onChange={(event) => setSearch({ ...search, location: event.target.value })} />
+              </label>
+              <button type="submit">Search</button>
+            </form>
+            <div className="board-fields" role="group" aria-label="Filter jobs">
+              {Object.keys(fields).map((name) => (
+                <button key={name} aria-pressed={field === name && !activeFilterCount}
+                  onClick={() => { clearFilters(); setField(name); }}>
+                  {name}
+                </button>
+              ))}
+              <button className="board-advanced" aria-label="Advanced filters" title="Advanced filters" onClick={() => setPage("jobs")}>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4m6 0h8M3 17h9m6 0h3"/><circle cx="10" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>
+                <span>Filters</span>{activeFilterCount > 0 && ` (${activeFilterCount})`}
+              </button>
             </div>
-            <button onClick={() => setPage("addJob")}>Post a job <span aria-hidden="true">→</span></button>
-          </section>
+          </>
         ) : (
           <section className="jobs-intro">
-          <div>
-            <span className="section-kicker">Specialist opportunities</span>
-            <h1>Find work at the frontier.</h1>
-            <p>AI, machine learning, and robotics roles from ambitious teams around the world.</p>
-          </div>
-          <div className="jobs-count-card">
-            <strong>{filteredJobs.length}</strong>
-            <span>open roles</span>
-          </div>
+            <div>
+              <span className="section-kicker">Specialist opportunities</span>
+              <h1>Find work at the frontier.</h1>
+              <p>AI, machine learning, and robotics roles from ambitious teams around the world.</p>
+            </div>
+            <div className="jobs-count-card">
+              <strong>{filteredJobs.length}</strong>
+              <span>open roles</span>
+            </div>
           </section>
         )}
 
-        <section className="jobs-search-bar" aria-label="Search jobs">
+        {!isDirectoryHome && <section className="jobs-search-bar" aria-label="Search jobs">
           <label>
             <span>What</span>
             <input
@@ -93,25 +134,7 @@ export default function JobsPage({
               <option value="remote">Remote first</option>
             </select>
           </label>
-        </section>
-
-        {isDirectoryHome && (
-          <section className="directory-category-row" aria-label="Filter by field">
-            <span>Explore:</span>
-            {CATEGORY_OPTIONS.slice(0, 7).map((category) => (
-              <button
-                key={category.name}
-                className={filters.category === category.name ? "directory-category-active" : ""}
-                onClick={() => setFilters((current) => ({
-                  ...current,
-                  category: current.category === category.name ? "" : category.name,
-                }))}
-              >
-                {category.icon} {category.name}
-              </button>
-            ))}
-          </section>
-        )}
+        </section>}
 
         <section className={`jobs-content${isDirectoryHome ? " directory-content" : ""}`}>
           {!isDirectoryHome && <aside className="jobs-sidebar">
@@ -203,11 +226,8 @@ export default function JobsPage({
           </aside>}
 
           <div className="jobs-results">
-            <div className="results-header">
-              <div>
-                <strong>{filteredJobs.length} jobs</strong>
-                <span>{isDirectoryHome ? " open roles" : " matching your search"}</span>
-              </div>
+            {!isDirectoryHome && <div className="results-header">
+              <div><strong>{filteredJobs.length} jobs</strong><span> matching your search</span></div>
               {filters.category && (
                 <button
                   className="active-filter-pill"
@@ -216,25 +236,30 @@ export default function JobsPage({
                   {filters.category} ×
                 </button>
               )}
-            </div>
+            </div>}
 
-            <div className="job-list-shell">
+            <div className={isDirectoryHome ? "board-list" : "job-list-shell"}
+              id="board-results" role="region" tabIndex={-1} aria-label="Job listings">
               {jobsLoading ? (
-                <div className="list-state">Loading the latest roles…</div>
-              ) : filteredJobs.length === 0 ? (
+                <div className="list-state" role="status">Loading the latest roles…</div>
+              ) : results.length === 0 ? (
                 <div className="empty-jobs-state">
                   <span>0 roles</span>
                   <h2>No exact matches yet.</h2>
                   <p>Try a broader title, location, or fewer filters.</p>
-                  <button onClick={clearFilters}>Clear filters</button>
+                  <button onClick={() => {
+                    clearFilters();
+                    setField("All Jobs");
+                    setSearch({ ...search, title: "", location: "" });
+                  }}>Clear filters</button>
                 </div>
               ) : (
-                filteredJobs.map((job) => (
+                results.map((job) => (
                   <JobCard
                     key={job.id}
+                    row={isDirectoryHome}
                     job={job}
-                    onClick={(selectedJob) => openJobDetail(selectedJob, "jobs")}
-                    onApply={(selectedJob) => setApplyJob(selectedJob)}
+                    onClick={(selectedJob) => openJobDetail(selectedJob, isDirectoryHome ? "home" : "jobs")}
                   />
                 ))
               )}
@@ -242,6 +267,7 @@ export default function JobsPage({
           </div>
         </section>
       </main>
+      {isDirectoryHome && <BoardFooter setPage={setPage} />}
 
       {applyJob && (
         <EmailModal

@@ -1,0 +1,143 @@
+.role { padding: 22px 0 40px; overflow-wrap: anywhere; }
+.role-back, .role-apply, .role-overview dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.role-back {
+  padding: 6px 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.role-back:hover { color: var(--ink); }
+.role-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "logo title apply" "tags tags tags" "facts facts facts";
+  align-items: center;
+  gap: 16px;
+  padding: 20px 0 26px;
+  border-bottom: 1px solid var(--line);
+}
+.role-header .row-logo { grid-area: logo; width: 56px; height: 56px; border-radius: 12px; }
+.role-title { grid-area: title; }
+.role-page h1, .role-page h2, .role-page h3 {
+  margin: 0;
+  font-family: inherit;
+  color: var(--ink);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.role-title h1 { font-size: 30px; }
+.role-title p, .role-alerts p { margin: 5px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+.role-tags, .role-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.role-header .role-tags { grid-area: tags; }
+.role-facts { grid-area: facts; gap: 16px; font-size: 13px; color: var(--muted); }
+.role-facts strong { font-size: 15px; font-weight: 600; color: var(--ink); }
+.role-apply { justify-content: center; white-space: nowrap; }
+.role-header .role-apply { grid-area: apply; }
+.role-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 68fr) minmax(275px, 32fr);
+  grid-template-areas: "description overview";
+  align-items: start;
+  gap: 40px;
+  margin-top: 30px;
+}
+.role-overview {
+  grid-area: overview;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+@media (min-width: 801px) and (min-height: 650px) {
+  .role-overview { position: sticky; top: 84px; }
+}
+.role-overview h2 { font-size: 17px; }
+.role-overview dl { display: grid; gap: 15px; margin: 20px 0 0; font-size: 13px; line-height: 1.45; }
+.role-overview dl > div { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.role-overview dt { color: var(--muted); flex-shrink: 0; }
+.role-overview dd { margin: 0; text-align: right; font-weight: 500; }
+.role-description { grid-area: description; }
+.role-description > h2 { font-size: 21px; margin-bottom: 16px; }
+.role-description .job-description-rich { font-size: 16px; line-height: 1.7; color: #39393f; margin-bottom: 24px; }
+.role-description .job-description-rich :is(h2,h3) { margin-top: 12px; }
+.role-description .job-description-rich a { color: var(--ink); text-decoration: underline; }
+.role-description .job-description-rich blockquote { border-color: var(--line); color: var(--muted); }
+.role-description .role-tags { margin-bottom: 24px; }
+.role-alerts {
+  border-top: 1px solid var(--line);
+  padding: 26px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.role-alerts h2 { font-size: 18px; }
+.role-alerts p { font-size: 14px; }
+.role-alerts form { display: flex; gap: 8px; }
+.role-alerts input[type=email] {
+  min-width: 0;
+  flex: 1;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font-size: 15px;
+}
+.role-page input[type=email]:focus {
+  border-color: var(--ink) !important;
+  box-shadow: 0 0 0 3px rgb(24 24 27 / 8%) !important;
+}
+@media (max-width: 800px) {
+  .role-columns { grid-template-columns: minmax(0, 1fr); grid-template-areas: "overview" "description"; gap: 24px; margin-top: 20px; }
+  .role-overview { padding: 16px; }
+  .role-overview dl { gap: 10px; margin-top: 14px; }
+  .role-alerts { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .role-alerts input[type=email] { font-size: 16px; width: 100%; }
+}
+@media (max-width: 640px) {
+  .role { padding-top: 12px; }
+  .role-header {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "logo title" "tags tags" "facts facts" "apply apply";
+    gap: 12px;
+    padding: 14px 0 0;
+    border: none;
+  }
+  .role-title h1 { font-size: 28px; }
+  .role-header .row-logo { width: 44px; height: 44px; align-self: start; }
+  .role-apply { width: 100%; }
+  .role-description .job-description-rich { font-size: 15px; }
+}
+
+/* Keep the shared application dialog's overrides local to job details. */
+.role-page .application-overlay {
+  background: rgb(24 24 27 / 42%) !important;
+  backdrop-filter: none !important;
+}
+.role-page .application-decoration { display: none; }
+.role-page [role=dialog] {
+  border: 1px solid var(--line) !important;
+  border-radius: 12px !important;
+  box-shadow: none !important;
+  padding: 24px !important;
+  max-height: 90dvh;
+  overflow: auto !important;
+}
+.role-page [role=dialog] h3 {
+  font-family: inherit !important;
+  font-weight: 600 !important;
+  color: var(--ink) !important;
+}
+.role-page [role=dialog] input { accent-color: var(--ink) !important; }
+.role-page [role=dialog] button[type=submit] {
+  font-family: inherit !important;
+  background: var(--ink) !important;
+  border: none !important;
+  font-weight: 550 !important;
+  letter-spacing: 0 !important;
+}

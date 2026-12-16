@@ -1,5 +1,19 @@
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 
+export async function requestPasswordReset(email) {
+  if (!supabase) throw new Error("Authentication unavailable");
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: new URL("/login", window.location.origin).href,
+  });
+  if (error) throw error;
+}
+
+export async function updatePassword(password) {
+  if (!supabase) throw new Error("Authentication unavailable");
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw error;
+}
+
 /**
  * Sign in with email and password
  */

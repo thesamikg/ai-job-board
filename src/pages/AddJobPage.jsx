@@ -12,29 +12,13 @@ import {
 import { getCompanyInitials } from "../utils/jobHelpers";
 import { extractPlainText, sanitizeRichText } from "../utils/richText";
 
-const inputStyle = {
-  width: "100%",
-  padding: "13px 16px",
-  background: "#ffffff",
-  border: "1px solid rgba(148,163,184,0.36)",
-  borderRadius: 12,
-  color: "#0f172a",
-  fontSize: 14,
-  outline: "none",
-};
+import BoardIcon from "../components/ui/BoardIcon";
+import BoardFooter from "../components/layout/BoardFooter";
+import "../styles/board.css";
+import "../styles/post-job.css";
 
-const labelStyle = {
-  fontSize: 12,
-  color: "#475569",
-  fontWeight: 600,
-  display: "block",
-  marginBottom: 8,
-  letterSpacing: 0.5,
-};
-
-const defaultInputBorderColor = "rgba(148,163,184,0.36)";
-const MAX_LOGO_SIZE_BYTES = 2 * 1024 * 1024;
 const SPONSORED_JOB_CHECKOUT_URL = "https://checkout.dodopayments.com/buy/pdt_0Nd5ugJMgvqp2vu79KUUC?quantity=1";
+const MAX_LOGO_SIZE_BYTES = 2 * 1024 * 1024;
 
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -51,15 +35,21 @@ function validateForm(form) {
   const company = form.company.trim();
   const description = extractPlainText(form.description);
   const url = form.apply_url.trim();
-  const companyLogo = String(form.company_logo || "").trim();
   const minRaw = String(form.salary_min ?? "").trim();
   const maxRaw = String(form.salary_max ?? "").trim();
   const min = Number(form.salary_min);
   const max = Number(form.salary_max);
 
   if (!title) errors.title = "Please enter a job title.";
-  if (!company) errors.company = "Please enter a company name.";
+  const companyLogo = String(form.company_logo || "").trim();
   if (!companyLogo || !/^data:image\/[a-zA-Z]+;base64,/i.test(companyLogo)) errors.company_logo = "Company logo image is required.";
+  if (!company) errors.company = "Please enter a company name.";
+  if (title.length > 240) errors.title = "Use 240 characters or fewer.";
+  if (company.length > 200) errors.company = "Use 200 characters or fewer.";
+  if (form.location.trim().length > 300) errors.location = "Use 300 characters or fewer.";
+  if (form.skills.length > 20 || form.skills.some(skill => skill.length > 80)) {
+    errors.skills = "Use at most 20 skills, with 80 characters or fewer per skill.";
+  }
   if (minRaw || maxRaw) {
     if (!minRaw || !maxRaw) {
       errors.salary = "Please enter both min and max salary, or leave both blank.";
@@ -68,20 +58,22 @@ function validateForm(form) {
     }
   }
   if (!description) errors.description = "Please add a job description.";
+  if (description.length > 30000) errors.description = "Use 30,000 characters or fewer.";
   if (!url) {
     errors.apply_url = "Please add an application URL.";
   } else if (!/^https?:\/\/.+/i.test(url) && !/^[a-z0-9.-]+\.[a-z]{2,}.+/i.test(url)) {
     errors.apply_url = "Please enter a valid application URL.";
   }
 
+  if (url.length + (url.startsWith("http") ? 0 : 8) > 2048) {
+    errors.apply_url = "Use a URL of 2,048 characters or fewer, including the protocol.";
+  }
   return errors;
 }
 
 function RichTextEditor({ value, onChange, placeholder, inputRef, hasError }) {
   const editorRef = useRef(null);
   const selectionRef = useRef(null);
-  const [isFocused, setIsFocused] = useState(false);
-  const [hoveredTool, setHoveredTool] = useState(null);
 
   useEffect(() => {
     const editor = editorRef.current;
@@ -129,121 +121,51 @@ function RichTextEditor({ value, onChange, placeholder, inputRef, hasError }) {
     runCommand("createLink", url);
   };
 
-  const toolButtonStyle = (key, activeColor = "#2563eb") => ({
-    minWidth: 34,
-    height: 34,
-    padding: "6px 8px",
-    background: hoveredTool === key ? "rgba(37,99,235,0.08)" : "transparent",
-    border: "none",
-    borderRadius: 8,
-    color: hoveredTool === key ? activeColor : "#64748b",
-    fontSize: 14,
-    fontWeight: 700,
-    cursor: "pointer",
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    transition: "background 0.18s ease, color 0.18s ease",
-    fontFamily: "'Source Sans 3', sans-serif",
-  });
-
-  const toolbarBtn = (key, label, onPress, extraStyle = {}) => (
-    <button
-      key={key}
-      type="button"
-      onMouseDown={(e) => {
-        e.preventDefault();
-        onPress();
-      }}
-      onMouseEnter={() => setHoveredTool(key)}
-      onMouseLeave={() => setHoveredTool(null)}
-      title={typeof label === "string" ? label : undefined}
-      style={{ ...toolButtonStyle(key), ...extraStyle }}
-    >
-      {label}
-    </button>
-  );
-
-  const linkIcon = (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M10.4 13.6L13.6 10.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M8.2 15.8L6.8 17.2a3.1 3.1 0 1 1-4.4-4.4l3-3a3.1 3.1 0 0 1 4.4 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M15.8 8.2L17.2 6.8a3.1 3.1 0 1 1 4.4 4.4l-3 3a3.1 3.1 0 0 1-4.4 0" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
+  const tools = [
+    ["bold", "Bold", "bold"],
+    ["italic", "Italic", "italic"],
+    ["pilcrow", "Paragraph", "formatBlock", "<p>"],
+    ["heading-2", "Heading", "formatBlock", "<h2>"],
+    ["heading-3", "Subheading", "formatBlock", "<h3>"],
+    ["list", "Bullet list", "insertUnorderedList"],
+    ["list-ordered", "Numbered list", "insertOrderedList"],
+    ["link", "Insert link", "createLink"],
+  ];
 
   return (
-    <div className="rich-editor-shell" style={{
-      width: "100%",
-      border: `1px solid ${hasError ? "rgba(239,68,68,0.7)" : isFocused ? "rgba(37,99,235,0.65)" : "rgba(148,163,184,0.45)"}`,
-      borderRadius: 12,
-      overflow: "hidden",
-      background: "#ffffff",
-      boxShadow: hasError
-        ? "0 0 0 3px rgba(239,68,68,0.08)"
-        : isFocused
-          ? "0 0 0 3px rgba(37,99,235,0.08)"
-          : "none",
-      transition: "border-color 0.18s ease, box-shadow 0.18s ease",
-    }}>
-      <div style={{
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        gap: 12,
-        padding: "10px 12px",
-        borderBottom: "1px solid rgba(148,163,184,0.18)",
-        background: "linear-gradient(180deg, #f8fafc, #eef5ff)",
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          {toolbarBtn("bold", "B", () => runCommand("bold"), { fontSize: 15, color: hoveredTool === "bold" ? "#0f172a" : "#475569" })}
-          {toolbarBtn("italic", <span style={{ fontStyle: "italic", fontSize: 15 }}>I</span>, () => runCommand("italic"), { color: hoveredTool === "italic" ? "#0f172a" : "#475569" })}
-        </div>
-        <div style={{ width: 1, height: 18, background: "rgba(148,163,184,0.28)" }} />
-        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          {toolbarBtn("h1", "H1", () => runCommand("formatBlock", "<h2>"), { fontSize: 12, letterSpacing: 0.2 })}
-          {toolbarBtn("h2", "H2", () => runCommand("formatBlock", "<h3>"), { fontSize: 12, letterSpacing: 0.2 })}
-        </div>
-        <div style={{ width: 1, height: 18, background: "rgba(148,163,184,0.28)" }} />
-        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          {toolbarBtn("unordered", "• List", () => runCommand("insertUnorderedList"), { fontSize: 12, fontWeight: 600 })}
-          {toolbarBtn("ordered", "1. List", () => runCommand("insertOrderedList"), { fontSize: 12, fontWeight: 600 })}
-        </div>
-        <div style={{ width: 1, height: 18, background: "rgba(148,163,184,0.28)" }} />
-        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-          {toolbarBtn("link", linkIcon, addLink)}
-        </div>
+    <div className="post-editor" data-error={hasError}>
+      <div className="post-tools" role="group" aria-label="Text formatting">
+        {tools.map(([icon, label, command, argument]) => (
+          <button type="button" key={icon} title={label} aria-label={label}
+            onMouseDown={event => event.preventDefault()}
+            onClick={() => command === "createLink" ? addLink() : runCommand(command, argument)}>
+            <BoardIcon name={icon} size={16} />
+          </button>
+        ))}
       </div>
       <div
         ref={editorRef}
         className="rich-editor-surface"
         contentEditable
         suppressContentEditableWarning
+        role="textbox"
+        aria-labelledby="description-label"
+        aria-multiline="true"
+        aria-required="true"
+        aria-invalid={hasError}
+        aria-describedby={hasError ? "description-error" : undefined}
         onInput={syncValue}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => {
-          setIsFocused(false);
-          saveSelection();
-          syncValue();
-        }}
+        onBlur={() => { saveSelection(); syncValue(); }}
         onKeyUp={saveSelection}
         onMouseUp={saveSelection}
         data-placeholder={placeholder}
-        style={{
-          minHeight: 260,
-          padding: "16px 16px 18px",
-          color: "#0f172a",
-          fontSize: 15,
-          lineHeight: 1.7,
-          outline: "none",
-          whiteSpace: "pre-wrap",
-          fontFamily: "'Source Sans 3', sans-serif",
-          caretColor: "#2563eb",
-          transition: "color 0.18s ease",
-        }}
       />
     </div>
   );
+}
+
+function FieldError({ name, message }) {
+  return message ? <p className="post-error" id={name + "-error"}>{message}</p> : null;
 }
 
 export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, user, onSignOut, isAdmin, canPostJobs, onSelectCategory }) {
@@ -269,10 +191,14 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isReading, setIsReading] = useState(false);
+  const submissionLock = useRef(false);
   const fieldRefs = {
     title: useRef(null),
     company: useRef(null),
     company_logo: useRef(null),
+    location: useRef(null),
+    skills: useRef(null),
     salary_min: useRef(null),
     description: useRef(null),
     apply_url: useRef(null),
@@ -299,13 +225,8 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
     });
   };
 
-  const updateWorkMode = (key, checked) => {
-    setForm((prev) => ({
-      ...prev,
-      [key]: checked,
-      ...(key === "remote" && checked ? { hybrid: false } : {}),
-      ...(key === "hybrid" && checked ? { remote: false } : {}),
-    }));
+  const updateWorkMode = (mode) => {
+    setForm(prev => ({ ...prev, remote: mode === "Remote", hybrid: mode === "Hybrid" }));
     setSubmitError("");
   };
 
@@ -343,6 +264,7 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
       return;
     }
     try {
+      setIsReading(true);
       const dataUrl = await readFileAsDataUrl(file);
       update("company_logo", dataUrl);
       update("company_logo_name", file.name);
@@ -350,12 +272,14 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
       setErrors((prev) => ({ ...prev, company_logo: "Could not read selected image." }));
       setSubmitError("Could not read selected image.");
       showToast(err?.message || "Could not read selected image.");
+    } finally {
+      setIsReading(false);
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSubmitting) return;
+    if (submissionLock.current || isReading) return;
     const urlCandidate = form.apply_url.trim();
     const minRaw = String(form.salary_min ?? "").trim();
     const maxRaw = String(form.salary_max ?? "").trim();
@@ -366,9 +290,11 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
       setErrors(nextErrors);
       setSubmitError("Fix the highlighted fields and try again.");
       showToast("Please complete the required fields.");
-      if (nextErrors.title) focusField("title");
-      else if (nextErrors.company) focusField("company");
+      if (nextErrors.company) focusField("company");
+      else if (nextErrors.title) focusField("title");
       else if (nextErrors.company_logo) focusField("company_logo");
+      else if (nextErrors.location) focusField("location");
+      else if (nextErrors.skills) focusField("skills");
       else if (nextErrors.salary) focusField("salary_min");
       else if (nextErrors.description) focusField("description");
       else if (nextErrors.apply_url) focusField("apply_url");
@@ -376,6 +302,7 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
     }
 
     try {
+      submissionLock.current = true;
       setIsSubmitting(true);
       setSubmitError("");
       const description = sanitizeRichText(form.description);
@@ -409,254 +336,207 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
         setSubmitError(message);
         return;
       }
-      showToast("Job submitted for review.");
+      showToast("Job submitted successfully. It will appear after review.");
       setPage("jobs");
     } catch (err) {
       const message = err?.message || "Could not post job. Please try again.";
       setSubmitError(message);
       showToast(message);
     } finally {
+      submissionLock.current = false;
       setIsSubmitting(false);
     }
   };
 
-  const bg = { background: "linear-gradient(180deg, #eef5ff 0%, #f8fafc 260px, #f8fafc 100%)", minHeight: "100vh", fontFamily: "'Source Sans 3', sans-serif", color: "#475569" };
+  const bind = (name, errorKey = name) => ({
+    id: name,
+    ref: fieldRefs[name],
+    value: form[name],
+    onChange: event => update(name, event.target.value),
+    "aria-invalid": Boolean(errors[errorKey]),
+    "aria-describedby": errors[errorKey] ? errorKey + "-error" : undefined,
+  });
 
   return (
-    <div style={bg}>
+    <div className="site-shell board">
       <Navbar page={page} setPage={setPage} user={user} onSignOut={onSignOut} isAdmin={isAdmin} canPostJobs={canPostJobs} onSelectCategory={onSelectCategory} />
-      <div className="page-content" style={{ paddingTop: 80, maxWidth: 760, margin: "0 auto", padding: "108px 24px 64px" }}>
-        <div style={{ fontSize: 12, color: "#2563eb", fontWeight: 800, letterSpacing: 1.1, textTransform: "uppercase", marginBottom: 8 }}>Employer listing</div>
-        <h1 style={{ fontFamily: "'Merriweather', serif", fontSize: "clamp(30px, 4vw, 42px)", fontWeight: 900, color: "#0f172a", marginBottom: 8 }}>
-          Post a New Job
-        </h1>
-        <p style={{ fontSize: 15, color: "#64748b", marginBottom: 32, lineHeight: 1.65, maxWidth: 620 }}>
-          Share your AI & robotics role with thousands of qualified candidates.
-        </p>
-
-        <form noValidate onSubmit={handleSubmit} style={{ background: "#ffffff", border: "1px solid rgba(148,163,184,0.22)", borderRadius: 24, padding: "28px 24px", backdropFilter: "blur(20px)", boxShadow: "0 22px 54px rgba(15,23,42,0.09)" }}>
-          {submitError && (
-            <div style={{ marginBottom: 20, padding: "12px 14px", borderRadius: 12, background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.22)", color: "#b91c1c", fontSize: 13, fontWeight: 600 }}>
-              {submitError}
+      <main className="board-width post-main">
+        <header className="board-heading">
+          <div className="post-heading">
+            <h1>Post a job</h1>
+            <span className="board-tag">Free listing</span>
+          </div>
+          <p>Find the right talent in AI and robotics.</p>
+        </header>
+        <form className="post-form" noValidate onSubmit={handleSubmit} aria-busy={isSubmitting}>
+          <section>
+            <div className="post-heading">
+              <h2>Company information</h2>
+              <small>* Required</small>
             </div>
-          )}
-          <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>JOB TITLE *</label>
-            <input ref={fieldRefs.title} value={form.title} onChange={e => update("title", e.target.value)} placeholder="e.g. Senior LLM Engineer" style={{ ...inputStyle, borderColor: errors.title ? "rgba(239,68,68,0.7)" : defaultInputBorderColor }} required />
-            {errors.title && <div style={{ marginTop: 6, fontSize: 12, color: "#dc2626" }}>{errors.title}</div>}
-          </div>
-          <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>COMPANY *</label>
-            <input ref={fieldRefs.company} value={form.company} onChange={e => update("company", e.target.value)} placeholder="e.g. DeepMind" style={{ ...inputStyle, borderColor: errors.company ? "rgba(239,68,68,0.7)" : defaultInputBorderColor }} required />
-            {errors.company && <div style={{ marginTop: 6, fontSize: 12, color: "#dc2626" }}>{errors.company}</div>}
-          </div>
-          <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>COMPANY LOGO IMAGE *</label>
-            <input
-              ref={fieldRefs.company_logo}
-              type="file"
-              accept="image/*"
-              onChange={handleCompanyLogoUpload}
-              style={{ ...inputStyle, padding: "10px 12px", borderColor: errors.company_logo ? "rgba(239,68,68,0.7)" : defaultInputBorderColor }}
-              required
-            />
-            <div style={{ marginTop: 6, fontSize: 11, color: "#64748b" }}>Upload JPG, PNG, or WEBP (max 2MB).</div>
-            {errors.company_logo && <div style={{ marginTop: 6, fontSize: 12, color: "#dc2626" }}>{errors.company_logo}</div>}
-            {form.company_logo && (
-              <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 10 }}>
-                <img src={form.company_logo} alt="Company logo preview" style={{ width: 44, height: 44, borderRadius: 10, objectFit: "cover", border: "1px solid rgba(148,163,184,0.4)" }} />
-                <div style={{ fontSize: 12, color: "#475569" }}>{form.company_logo_name || "Logo uploaded"}</div>
+            <div>
+              <label htmlFor="company">Company name *</label>
+              <input {...bind("company")} placeholder="Company name" autoComplete="organization" required />
+              <FieldError name="company" message={errors.company} />
+            </div>
+            <div>
+              <label htmlFor="company_logo">Company logo *</label>
+              <div className="post-upload">
+                <span className="row-logo">
+                  {form.company_logo ? <img src={form.company_logo} alt="Company logo preview" /> : <BoardIcon name="image" size={20} />}
+                </span>
+                <label className="post-outline">
+                  <BoardIcon name="upload" size={15} />
+                  {isReading ? "Reading..." : form.company_logo ? "Change logo" : "Upload logo"}
+                  <input id="company_logo" ref={fieldRefs.company_logo} type="file" required accept="image/*"
+                    disabled={isReading || isSubmitting} onChange={handleCompanyLogoUpload}
+                    aria-invalid={Boolean(errors.company_logo)}
+                    aria-describedby={errors.company_logo ? "company_logo-error" : "logo-help"} />
+                </label>
+                {form.company_logo && <button type="button" aria-label="Remove logo" title="Remove logo"
+                  onClick={() => {
+                    fieldRefs.company_logo.current.value = "";
+                    update("company_logo", "");
+                    update("company_logo_name", "");
+                  }}><BoardIcon name="x" /></button>}
+                <small id="logo-help">{form.company_logo_name || "JPG, PNG or WebP · Max 2 MB"}</small>
               </div>
-            )}
-          </div>
-          <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>LOCATION</label>
-            <input value={form.location} onChange={e => update("location", e.target.value)} placeholder="e.g. Remote, Berlin, Germany" style={inputStyle} />
-          </div>
-
-          <div className="add-job-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 20 }}>
-            <div>
-              <label style={labelStyle}>MIN SALARY</label>
-              <input ref={fieldRefs.salary_min} type="number" value={form.salary_min} onChange={e => update("salary_min", e.target.value)} placeholder="80000" style={{ ...inputStyle, borderColor: errors.salary ? "rgba(239,68,68,0.7)" : defaultInputBorderColor }} min={0} />
+              <FieldError name="company_logo" message={errors.company_logo} />
             </div>
-            <div>
-              <label style={labelStyle}>MAX SALARY</label>
-              <input type="number" value={form.salary_max} onChange={e => update("salary_max", e.target.value)} placeholder="150000" style={{ ...inputStyle, borderColor: errors.salary ? "rgba(239,68,68,0.7)" : defaultInputBorderColor }} min={0} />
-            </div>
-          </div>
-          <div style={{ marginTop: -12, marginBottom: 16, fontSize: 11, color: "#64748b" }}>
-            Salary is optional. Leave both fields blank to hide it from the listing.
-          </div>
-          {errors.salary && <div style={{ marginTop: -12, marginBottom: 16, fontSize: 12, color: "#dc2626" }}>{errors.salary}</div>}
-          <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>CURRENCY</label>
-            <select value={form.currency} onChange={e => update("currency", e.target.value)} style={{ ...inputStyle, cursor: "pointer" }}>
-              <option value="USD">USD</option>
-              <option value="EUR">EUR</option>
-              <option value="GBP">GBP</option>
-              <option value="INR">INR</option>
-            </select>
-          </div>
+          </section>
 
-          <div className="add-job-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 20 }}>
+          <section>
+            <h2>Job information</h2>
             <div>
-              <label style={labelStyle}>JOB TYPE</label>
-              <select value={form.job_type} onChange={e => update("job_type", e.target.value)} style={{ ...inputStyle, cursor: "pointer" }}>
-                {JOB_TYPE_OPTIONS.map((jobType) => (
-                  <option key={jobType} value={jobType}>{jobType}</option>
+              <label htmlFor="title">Job title *</label>
+              <input {...bind("title")} placeholder="e.g. Robotics engineer" required />
+              <FieldError name="title" message={errors.title} />
+            </div>
+            <div className="post-pair">
+              <div>
+                <label htmlFor="category">Category</label>
+                <select {...bind("category")}>
+                  {CATEGORY_OPTIONS.map(({ name }) => <option key={name}>{name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="job_type">Employment type</label>
+                <select {...bind("job_type")}>
+                  {JOB_TYPE_OPTIONS.map(type => <option key={type}>{type}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="experience_level">Experience level</label>
+                <input {...bind("experience_level")} list="experience-level-suggestions" placeholder="e.g. 5+ years" />
+                <datalist id="experience-level-suggestions">
+                  {EXPERIENCE_LEVEL_SUGGESTIONS.map(level => <option key={level} value={level} />)}
+                </datalist>
+              </div>
+              <div>
+                <label htmlFor="location">Location</label>
+                <input {...bind("location")} placeholder="City, country or region" />
+                <FieldError name="location" message={errors.location} />
+              </div>
+            </div>
+            <fieldset>
+              <legend>Work mode</legend>
+              <div className="post-modes">
+                {["On-site", "Hybrid", "Remote"].map(mode => (
+                  <label key={mode}>
+                    <input type="radio" name="work-mode" value={mode}
+                      checked={mode === (form.remote ? "Remote" : form.hybrid ? "Hybrid" : "On-site")}
+                      onChange={() => updateWorkMode(mode)} />
+                    <span>{mode}</span>
+                  </label>
                 ))}
-              </select>
-            </div>
+              </div>
+            </fieldset>
             <div>
-              <label style={labelStyle}>EXPERIENCE LEVEL</label>
-              <input
-                list="experience-level-suggestions"
-                value={form.experience_level}
-                onChange={e => update("experience_level", e.target.value)}
-                placeholder="e.g. Entry level (0-2 years), 5+ years"
-                style={inputStyle}
-              />
-              <datalist id="experience-level-suggestions">
-                {EXPERIENCE_LEVEL_SUGGESTIONS.map((experienceLevel) => (
-                  <option key={experienceLevel} value={experienceLevel} />
-                ))}
-              </datalist>
-            </div>
-          </div>
-
-          <div style={{ marginBottom: 20 }}>
-            <div style={{ ...labelStyle, marginBottom: 10 }}>WORK MODE</div>
-            <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
-              <label style={{ ...labelStyle, display: "flex", alignItems: "center", gap: 10, cursor: "pointer", marginBottom: 0 }}>
-                <input type="checkbox" checked={form.remote} onChange={e => updateWorkMode("remote", e.target.checked)} style={{ accentColor: "#7c3aed" }} />
-                Remote position
-              </label>
-              <label style={{ ...labelStyle, display: "flex", alignItems: "center", gap: 10, cursor: "pointer", marginBottom: 0 }}>
-                <input type="checkbox" checked={form.hybrid} onChange={e => updateWorkMode("hybrid", e.target.checked)} style={{ accentColor: "#2563eb" }} />
-                Hybrid position
-              </label>
-            </div>
-            <div style={{ marginTop: 6, fontSize: 11, color: "#64748b" }}>
-              Choose one work mode or leave both unchecked for on-site roles.
-            </div>
-          </div>
-
-          <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>CATEGORY</label>
-            <div className="categories-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
-              {CATEGORY_OPTIONS.map((category) => {
-                const selected = form.category === category.name;
-                return (
-                  <button
-                    key={category.name}
-                    type="button"
-                    onClick={() => update("category", category.name)}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 10,
-                      width: "100%",
-                      padding: "12px 14px",
-                      borderRadius: 14,
-                      border: selected ? `1px solid ${category.color}` : "1px solid rgba(148,163,184,0.35)",
-                      background: selected ? "linear-gradient(135deg, rgba(37,99,235,0.1), rgba(124,58,237,0.08))" : "#ffffff",
-                      color: selected ? "#0f172a" : "#475569",
-                      boxShadow: selected ? "0 10px 24px rgba(37,99,235,0.13)" : "0 6px 18px rgba(15,23,42,0.04)",
-                      cursor: "pointer",
-                      textAlign: "left",
-                      transition: "all 0.15s ease",
-                      fontSize: 13,
-                      fontWeight: selected ? 700 : 600,
-                    }}
-                  >
-                    <span style={{ fontSize: 16 }}>{category.icon}</span>
-                    <span>{category.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>SKILLS (add from list or type custom)</label>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 }}>
-              {ALL_SKILLS.slice(0, 6).map(skill => (
-                <button key={skill} type="button" onClick={() => form.skills.includes(skill) ? removeSkill(skill) : update("skills", [...form.skills, skill])}
-                  style={{
-                    padding: "7px 12px", borderRadius: 999, fontSize: 12, cursor: "pointer",
-                    background: form.skills.includes(skill) ? "rgba(37,99,235,0.1)" : "#ffffff",
-                    border: form.skills.includes(skill) ? "1px solid rgba(124,58,237,0.5)" : "1px solid rgba(148,163,184,0.45)",
-                    color: form.skills.includes(skill) ? "#1d4ed8" : "#475569",
-                    fontWeight: 700,
-                  }}>
-                  {skill}
+              <label htmlFor="skill">Skills</label>
+              <div className="post-skill-input">
+                <input id="skill" ref={fieldRefs.skills} value={skillInput} placeholder="Add a skill" list="post-skills"
+                  aria-invalid={Boolean(errors.skills)} aria-describedby={errors.skills ? "skills-error" : undefined}
+                  onChange={e => setSkillInput(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); addSkill(); }
+                  }} />
+                <datalist id="post-skills">
+                  {ALL_SKILLS.map(skill => <option key={skill} value={skill} />)}
+                </datalist>
+                <button type="button" className="post-outline" disabled={!skillInput.trim()} onClick={addSkill}>
+                  <BoardIcon name="plus" size={16} /> Add
                 </button>
-              ))}
-            </div>
-            <div style={{ display: "flex", gap: 8 }}>
-              <input value={skillInput} onChange={e => setSkillInput(e.target.value)} onKeyDown={e => e.key === "Enter" && (e.preventDefault(), addSkill())}
-                placeholder="Type skill and press Enter" style={{ ...inputStyle, flex: 1 }} />
-              <button type="button" onClick={addSkill} style={{ padding: "12px 20px", background: "#ffffff", border: "1px solid rgba(148,163,184,0.34)", borderRadius: 12, color: "#475569", fontSize: 13, cursor: "pointer", fontWeight: 700 }}>
-                Add
-              </button>
-            </div>
-            {form.skills.length > 0 && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
-                {form.skills.map(s => (
-                  <span key={s} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 10px", background: "rgba(37,99,235,0.1)", border: "1px solid rgba(37,99,235,0.18)", borderRadius: 999, fontSize: 12, color: "#1d4ed8", fontWeight: 700 }}>
-                    {s} <button type="button" onClick={() => removeSkill(s)} style={{ background: "none", border: "none", color: "#475569", cursor: "pointer", padding: 0 }}>×</button>
-                  </span>
-                ))}
               </div>
-            )}
-          </div>
-
-          <div style={{ marginBottom: 20 }}>
-            <label style={labelStyle}>DESCRIPTION *</label>
-            <RichTextEditor
-              inputRef={fieldRefs.description}
-              value={form.description}
-              onChange={(nextValue) => update("description", nextValue)}
-              placeholder={`Write a clear and structured job description...
-
-• Overview of the role
-• Key responsibilities
-• Required skills and experience
-• Preferred qualifications (optional)
-• Salary, benefits, and perks
-• What success looks like in this role`}
-              hasError={Boolean(errors.description)}
-            />
-            <div style={{ marginTop: 8, fontSize: 11, color: "#64748b" }}>
-              Tip: Well-structured job descriptions attract better candidates.
+              <FieldError name="skills" message={errors.skills} />
+              <div className="post-skills">
+                {Array.from(new Set([...ALL_SKILLS.slice(0, 6), ...form.skills])).map(skill => {
+                  const selected = form.skills.includes(skill);
+                  return (
+                    <button key={skill} type="button" aria-pressed={selected}
+                      onClick={() => selected ? removeSkill(skill) : update("skills", [...form.skills, skill])}>
+                      {skill} <BoardIcon name={selected ? "x" : "plus"} size={13} />
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            {errors.description && <div style={{ marginTop: 6, fontSize: 12, color: "#dc2626" }}>{errors.description}</div>}
-          </div>
-          <div style={{ marginBottom: 24 }}>
-            <label style={labelStyle}>APPLICATION URL *</label>
-            <input ref={fieldRefs.apply_url} value={form.apply_url} onChange={e => update("apply_url", e.target.value)} placeholder="https://company.com/careers or company.com/apply" style={{ ...inputStyle, borderColor: errors.apply_url ? "rgba(239,68,68,0.7)" : defaultInputBorderColor }} required />
-            {errors.apply_url && <div style={{ marginTop: 6, fontSize: 12, color: "#dc2626" }}>{errors.apply_url}</div>}
-          </div>
+          </section>
 
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <button type="submit" disabled={isSubmitting} style={{ padding: "14px 32px", background: "linear-gradient(135deg, #1d4ed8, #2563eb)", border: "none", borderRadius: 12, color: "#ffffff", fontSize: 14, fontWeight: 800, cursor: isSubmitting ? "not-allowed" : "pointer", opacity: isSubmitting ? 0.75 : 1, fontFamily: "'Source Sans 3', sans-serif", boxShadow: "0 14px 28px rgba(37,99,235,0.24)" }}>
-              {isSubmitting ? "Posting..." : "Post Job"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                window.location.href = SPONSORED_JOB_CHECKOUT_URL;
-              }}
-              style={{ padding: "14px 24px", background: "#ffffff", border: "1px solid rgba(37,99,235,0.28)", borderRadius: 12, color: "#2563eb", fontSize: 14, fontWeight: 700, cursor: "pointer" }}
-            >
-              Post a Sponsored Job
-            </button>
-            <button type="button" onClick={() => setPage("jobs")} style={{ padding: "14px 24px", background: "transparent", border: "1px solid rgba(148,163,184,0.34)", borderRadius: 12, color: "#64748b", fontSize: 13, cursor: "pointer", fontWeight: 700 }}>
-              Cancel
-            </button>
-          </div>
+          <section>
+            <div className="post-heading"><h2>Compensation</h2><small>Optional</small></div>
+            <div>
+              <div className="post-pair post-pay">
+                <div>
+                  <label htmlFor="salary_min">Minimum salary</label>
+                  <input type="number" {...bind("salary_min", "salary")} placeholder="80000" min={0} />
+                </div>
+                <div>
+                  <label htmlFor="salary_max">Maximum salary</label>
+                  <input type="number" {...bind("salary_max", "salary")} placeholder="150000" min={0} />
+                </div>
+                <div>
+                  <label htmlFor="currency">Currency</label>
+                  <select {...bind("currency")}>
+                    {["USD", "EUR", "GBP", "INR"].map(currency => <option key={currency}>{currency}</option>)}
+                  </select>
+                </div>
+              </div>
+              <FieldError name="salary" message={errors.salary} />
+            </div>
+          </section>
+
+          <section>
+            <h2 id="description-label">Job description *</h2>
+            <div>
+              <RichTextEditor inputRef={fieldRefs.description} value={form.description}
+                onChange={value => update("description", value)}
+                placeholder="Describe the role, responsibilities and qualifications."
+                hasError={Boolean(errors.description)} />
+              <FieldError name="description" message={errors.description} />
+            </div>
+          </section>
+
+          <section>
+            <h2>Application details</h2>
+            <div>
+              <label htmlFor="apply_url">Application URL *</label>
+              <input {...bind("apply_url")} inputMode="url" placeholder="https://company.com/careers" required />
+              <FieldError name="apply_url" message={errors.apply_url} />
+            </div>
+          </section>
+
+          {submitError && <p role="alert" className="post-error">{submitError}</p>}
+          <button className="board-primary" type="submit" disabled={isSubmitting || isReading}>
+            {isSubmitting ? "Submitting..." : "Submit job listing"}
+          </button>
+          <button className="post-cancel" type="button" disabled={isSubmitting}
+            onClick={() => { window.location.href = SPONSORED_JOB_CHECKOUT_URL; }}>
+            Post a sponsored job
+          </button>
+          <button className="post-cancel" type="button" disabled={isSubmitting} onClick={() => setPage("jobs")}>Cancel</button>
         </form>
-      </div>
+      </main>
+      <BoardFooter setPage={setPage} />
       <Toast message={toast.message} visible={toast.visible} />
     </div>
   );

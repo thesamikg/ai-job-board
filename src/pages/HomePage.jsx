@@ -248,7 +248,7 @@ export default function HomePage({
 
       <footer className="new-footer">
         <div>
-          <Logo />
+          <Logo onClick={() => setPage("home")} />
           <p>Specialist hiring for intelligent systems.</p>
         </div>
         <div className="footer-links">

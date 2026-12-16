@@ -298,6 +298,7 @@ export default function App() {
   const [loginPassword, setLoginPassword] = useState("");
   const [signupRole, setSignupRole] = useState("job_seeker");
   const [signupCompanyName, setSignupCompanyName] = useState("");
+  const [recovering, setRecovering] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [adminUsers, setAdminUsers] = useState([]);
   const [applications, setApplications] = useState([]);
@@ -336,6 +337,8 @@ export default function App() {
   };
 
   const navigateToPage = (nextPage, options = {}) => {
+    setRecovering(false);
+    setLoginPassword("");
     const { replace = false, preserveScroll = false } = options;
     const targetPath = getPagePath(nextPage);
     const nextTitle = buildDocumentTitle(nextPage);
@@ -437,27 +440,44 @@ export default function App() {
   }, [jobs, jobsLoading, page, selectedJob]);
 
   useEffect(() => {
+    let active = true;
     getSession().then(async ({ data: { session } }) => {
+      if (!active) return;
       if (session?.user) {
         await applySessionUser(session.user);
       }
     });
-    const unsubscribe = onAuthStateChange(async (event, session) => {
+    const unsubscribe = onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === "PASSWORD_RECOVERY" && session?.user) {
+        navigateToPage("login", { replace: true });
+        setRecovering(true);
+      }
       if (session?.user) {
-        await applySessionUser(session.user);
-        if (event === "SIGNED_IN") {
-          navigateToPage("dashboard", { replace: true, preserveScroll: true });
-        }
+        // Profile queries must run outside Supabase's auth notification lock.
+        setTimeout(async () => {
+          if (!active) return;
+          await applySessionUser(session.user);
+          if (active && event === "SIGNED_IN") {
+            navigateToPage("dashboard", { replace: true, preserveScroll: true });
+          }
+        }, 0);
       } else {
+        setRecovering(false);
         setUser(null);
         saveCurrentUser(null);
       }
     });
-    return unsubscribe;
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
     const handlePopState = () => {
+      setRecovering(false);
+      setLoginPassword("");
       const route = parseAppRoute(window.location.pathname);
       if (route.page !== "jobDetail") {
         setSelectedJob(null);
@@ -679,7 +699,7 @@ export default function App() {
         showToast("Email is not registered, continue to sign up.");
         navigateToPage("signup");
       } else {
-        showToast(msg);
+        showToast("Sign-in failed. Check your email and password and try again.");
       }
     } finally {
       setAuthLoading(false);
@@ -729,7 +749,7 @@ export default function App() {
       if (msg.toLowerCase().includes("already registered")) {
         showToast("Email id is already in use.");
       } else {
-        showToast(msg);
+        showToast("Could not create your account. Check your details and try again.");
       }
     } finally {
       setAuthLoading(false);
@@ -755,7 +775,7 @@ export default function App() {
       showToast("Google sign-in did not return a redirect URL.");
     } catch (err) {
       localStorage.removeItem(PENDING_SIGNUP_ROLE_KEY);
-      showToast(err?.message || "Google sign-in failed");
+      showToast("Google sign-in failed. Please try again.");
     } finally {
       setAuthLoading(false);
     }
@@ -956,7 +976,7 @@ export default function App() {
           handleSignUp={handleSignUp}
           handleGoogleSignIn={handleGoogleSignIn}
           authLoading={authLoading}
-          toast={{ message: "Admin access required.", visible: true }}
+          toast={toast.visible ? toast : { message: "Admin access required.", visible: true }}
           initialMode="signin"
         />
       );
@@ -997,7 +1017,7 @@ export default function App() {
         handleGoogleSignIn={handleGoogleSignIn}
         authLoading={authLoading}
         toast={toast}
-        initialMode={page === "signup" ? "signup" : "signin"}
+        initialMode={recovering ? "reset" : page === "signup" ? "signup" : "signin"}
       />
     );
   }
