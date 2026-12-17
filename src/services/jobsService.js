@@ -11,27 +11,47 @@ import {
  */
 function toJob(row) {
   if (!row) return null;
+  let skills = [];
+  if (Array.isArray(row.skills)) {
+    skills = row.skills;
+  } else if (row.skills) {
+    try {
+      const parsedSkills = JSON.parse(row.skills);
+      skills = Array.isArray(parsedSkills) ? parsedSkills : [];
+    } catch {
+      skills = [];
+    }
+  }
+
+  const postedAt = row.posted_at ? new Date(row.posted_at) : null;
   return {
     id: row.id,
     title: row.title,
     company: row.company,
     companyLogo: row.company_logo || "",
-    location: row.location || "Remote",
+    location: row.location || "Not specified",
     salary_min: row.salary_min ?? null,
     salary_max: row.salary_max ?? null,
-    currency: row.currency || "USD",
-    job_type: row.job_type || "Full-time",
-    experience_level: normalizeExperienceLevel(row.experience_level) || DEFAULT_EXPERIENCE_LEVEL,
+    currency: row.currency || null,
+    job_type: row.job_type || null,
+    experience_level: row.external_job_id ? row.experience_level : normalizeExperienceLevel(row.experience_level),
     remote: Boolean(row.remote),
-    hybrid: Boolean(row.hybrid),
-    skills: Array.isArray(row.skills) ? row.skills : (row.skills ? JSON.parse(row.skills || "[]") : []),
+    hybrid: Boolean(row.hybrid) || row.remote_type === "hybrid",
+    skills,
     description: row.description || "",
     apply_url: row.apply_url || "",
-    posted_at: row.posted_at ? new Date(row.posted_at) : new Date(),
+    posted_at: postedAt && Number.isFinite(postedAt.getTime()) ? postedAt : null,
     featured: Boolean(row.featured),
     category: normalizeJobCategory(row.category) || DEFAULT_CATEGORY,
-    status: row.status || "approved",
+    status: row.status || "pending_review",
     posted_by: row.posted_by || null,
+    sourceProvider: row.source_provider,
+    unknownMode: Boolean(row.external_job_id && !row.remote_type),
+    sourceName: row.source_name || "manual",
+    sourceUrl: row.source_url || "",
+    externalJobId: row.external_job_id || null,
+    relevanceScore: row.relevance_score ?? null,
+    expiresAt: row.expires_at || null,
   };
 }
 
@@ -50,13 +70,13 @@ function toRow(job) {
     job_type: job.job_type || "Full-time",
     experience_level: normalizeExperienceLevel(job.experience_level) || DEFAULT_EXPERIENCE_LEVEL,
     remote: Boolean(job.remote),
-    hybrid: Boolean(job.hybrid),
+    remote_type: job.hybrid ? "hybrid" : job.remote ? "remote" : "onsite",
     skills: Array.isArray(job.skills) ? job.skills : [],
     description: job.description || "",
     apply_url: job.apply_url || "",
     featured: Boolean(job.featured),
     category: normalizeJobCategory(job.category) || DEFAULT_CATEGORY,
-    status: job.status || "pending",
+    status: job.status || "pending_review",
     posted_by: job.posted_by || null,
   };
 }
@@ -70,70 +90,89 @@ export async function fetchJobs(options = {}) {
     return [];
   }
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("jobs")
     .select("*")
-    .order("posted_at", { ascending: false });
+    .order("posted_at", { ascending: false, nullsFirst: false }).order("id");
 
-  if (error) {
-    console.error("Error fetching jobs:", error);
-    throw error;
+  if (!includeAll) {
+    query = query
+      .eq("status", "published")
+      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`);
   }
 
-  const jobs = (data || []).map(toJob);
-  if (includeAll) return jobs;
-  return jobs.filter((job) => job.status !== "pending" && job.status !== "rejected");
+  const jobs = [];
+  for (let start = 0; ; start += 500) {
+    const { data, error } = await query.range(start, start + 499);
+    if (error) throw error;
+    jobs.push(...data.map(toJob));
+    if (data.length < 500) return jobs;
+  }
+}
+
+export async function editJob(job, form) {
+  const changes = {};
+  for (const field of ["title","company","location","category","description","apply_url"]) {
+    const value = form.get(field).trim();
+    if (!value) throw new Error("Fill all fields.");
+    if (value !== job[field]) changes[field] = value;
+  }
+  if (changes.apply_url && !/^https:\/\//i.test(changes.apply_url)) throw new Error("Use an HTTPS application URL.");
+  if (changes.description) changes.short_summary = null;
+  const {data,error} = await supabase.from("jobs").update({...changes,updated_at:new Date().toISOString()})
+    .eq("id",job.id).select("*").single();
+  if (error) throw error;
+  return toJob(data);
 }
 
 /**
- * Insert a new job into Supabase
+ * Submit a new job through the server API.
  */
 export async function addJob(job) {
-  if (!isSupabaseConfigured || !supabase) {
-    throw new Error("Supabase is not configured");
-  }
-
   const row = toRow(job);
-  // posted_at is set by DB default; we can override with job.posted_at
   if (job.posted_at) {
-    row.posted_at = job.posted_at.toISOString();
-  }
-
-  let { data, error } = await supabase.from("jobs").insert(row).select("id").single();
-
-  if (error && String(error.message || "").toLowerCase().includes("hybrid")) {
-    if (row.hybrid) {
-      throw new Error("Hybrid jobs require the latest Supabase migration. Run the new jobs taxonomy migration and try again.");
+    const postedAt = new Date(job.posted_at);
+    if (!Number.isNaN(postedAt.getTime())) {
+      row.posted_at = postedAt.toISOString();
     }
-    const fallbackRow = { ...row };
-    delete fallbackRow.hybrid;
-    const retry = await supabase.from("jobs").insert(fallbackRow).select("id").single();
-    data = retry.data;
-    error = retry.error;
   }
 
-  // Backward compatibility: some existing DB schemas may not have posted_by yet.
-  if (error && String(error.message || "").toLowerCase().includes("posted_by")) {
-    const fallbackRow = { ...row };
-    delete fallbackRow.posted_by;
-    const retry = await supabase.from("jobs").insert(fallbackRow).select("id").single();
-    data = retry.data;
-    error = retry.error;
+  const headers = { "Content-Type": "application/json" };
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    if (data?.session?.access_token) {
+      headers.Authorization = `Bearer ${data.session.access_token}`;
+    }
   }
 
-  if (error) {
-    console.error("Error adding job:", error);
-    throw error;
+  const response = await fetch("/api/jobs", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      ...row,
+      application_url: row.apply_url,
+    }),
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload?.ok === false) {
+    throw new Error(payload?.error || "Could not submit job.");
   }
 
-  return { ...job, id: data.id };
+  return { ...job, id: payload.job?.id, status: payload.job?.status || "pending_review" };
 }
 
 export async function updateJobStatus(jobId, status) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error("Supabase is not configured");
   }
-  const { error } = await supabase.from("jobs").update({ status }).eq("id", jobId);
+  const updates = {
+    status,
+    updated_at: new Date().toISOString(),
+    ...(status === "published" ? { expires_at: null } : {}),
+  };
+  const { error } = await supabase.from("jobs").update(updates).eq("id", jobId).select("id").single();
   if (error) throw error;
 }
 
@@ -141,6 +180,6 @@ export async function deleteJob(jobId) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error("Supabase is not configured");
   }
-  const { error } = await supabase.from("jobs").delete().eq("id", jobId);
+  const { error } = await supabase.from("jobs").delete().eq("id", jobId).select("id").single();
   if (error) throw error;
 }

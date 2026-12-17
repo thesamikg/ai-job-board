@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "seed": "node scripts/seed-jobs.js"
+    "seed": "node scripts/seed-jobs.js",
+    "jobs:sync": "node scripts/sync-jobs.mjs",
+    "jobs:sync:dry": "node scripts/sync-jobs.mjs --dry-run",
+    "test": "node --test"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.97.0",

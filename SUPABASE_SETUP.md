@@ -8,30 +8,18 @@ This guide explains how to connect the AI Jobboard to Supabase for persistent jo
 2. Create a new project (choose a name, password, and region)
 3. Wait for the project to finish provisioning
 
-## 2. Create the jobs table
+## 2. Apply the database migrations
 
-In the Supabase Dashboard, go to **SQL Editor** and run the migration:
+In the Supabase Dashboard, go to **SQL Editor** and apply every file in
+`supabase/migrations`. Because this repository has three historical `002`
+files, use the exact order documented in `JOB_AUTOMATION.md`.
 
-```sql
--- Copy the contents of supabase/migrations/001_create_jobs.sql
-```
-
-Or run the SQL from `supabase/migrations/001_create_jobs.sql` directly in the SQL Editor.
-This migration creates the table and RLS policies required for read and insert.
-
-Then run the admin migration:
-
-```sql
--- Copy the contents of supabase/migrations/002_admin_dashboard.sql
-```
-
-Or run the SQL from `supabase/migrations/002_admin_dashboard.sql`.
-This migration also adds the `profiles.company_name` and `applications.applicant_id` columns expected by the app.
+Migrations 009 and 010 add import history, source management, moderation safeguards and expiry. See [JOB_AUTOMATION.md](JOB_AUTOMATION.md) before upgrading an existing deployment. Schedule the daily task separately.
 
 ## 3. Get your API keys
 
 1. In the Supabase Dashboard, go to **Project Settings** → **API**
-2. Copy the **Project URL** and **anon public** key
+2. Copy the **Project URL**, **anon public** key, and **service role** key
 
 ## 4. Configure environment variables
 
@@ -44,6 +32,9 @@ This migration also adds the `profiles.company_name` and `applications.applicant
    ```
    VITE_SUPABASE_URL=https://your-project-ref.supabase.co
    VITE_SUPABASE_ANON_KEY=your-anon-key
+   SUPABASE_URL=https://your-project-ref.supabase.co
+   SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+   JOB_SYNC_TOKEN=replace-with-at-least-32-random-characters
    VITE_ADMIN_EMAILS=admin@yourcompany.com
    ```
    Use your real values from Supabase, not the placeholder text above.
@@ -58,7 +49,20 @@ If you want Google sign-in to work:
    - Local: `http://localhost:5173`
    - Production: your deployed site URL
 
-## 5. Seed sample jobs (optional)
+The service-role key is server-only. Never expose it with a `VITE_` prefix.
+
+## 5. Test automated sources
+
+This fetches and normalizes the configured public feeds without database writes:
+
+```bash
+npm run jobs:sync:dry
+```
+
+See `JOB_AUTOMATION.md` for scheduling, source configuration, and the first
+production run.
+
+## 6. Seed sample jobs (optional)
 
 To populate the database with sample jobs:
 
@@ -66,10 +70,14 @@ To populate the database with sample jobs:
 npm run seed
 ```
 
-## 6. Run the app
+The seed command uses service-role credentials and idempotent upserts, so
+migration 009 must be applied first.
+
+## 7. Run the app
 
 ```bash
 npm run dev
 ```
 
-Jobs will now load from and save to Supabase. If Supabase is not configured, the app falls back to sample data for development.
+Jobs will now load from and save to Supabase. Without Supabase configuration,
+the app shows an empty listings state.
