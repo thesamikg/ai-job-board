@@ -1,19 +1,28 @@
 import { useState, useEffect, useRef } from "react";
-import { HomePage, JobsPage, DashboardPage, LoginPage, AddJobPage, AdminPage, JobDetailPage } from "./pages";
+import { JobsPage, DashboardPage, LoginPage, AddJobPage, AdminPage, JobDetailPage } from "./pages";
 import { filterAndSortJobs } from "./utils/filterJobs";
 import { readJobQuery } from "./utils/jobQuery";
 import { fetchJobs, addJob, updateJobStatus, deleteJob } from "./services/jobsService";
 import { subscribeEmail } from "./services/newsletterService";
 import { signInWithPassword, signUpWithPassword, signInWithGoogle, getSession, onAuthStateChange, signOut, isEmailRegistered } from "./services/authService";
-import { isAdminUser, ensureUserProfile, fetchUsersForAdmin, addApplication, fetchApplicationsForAdmin, fetchApplicationsForUser, fetchUserRole } from "./services/adminService";
+import { ensureUserProfile, fetchUsersForAdmin, addApplication, fetchApplicationsForAdmin, fetchApplicationsForUser, fetchUserRole } from "./services/adminService";
 import "./styles/global.css";
 
 const PENDING_SIGNUP_ROLE_KEY = "ai_jobboard_pending_signup_role";
 const SAVED_JOBS_BY_USER_KEY = "ai_jobboard_saved_jobs_by_user";
-const BLOCKED_EMPLOYER_DOMAINS = new Set(["gmail.com", "yahoo.com", "outlook.com", "hotmail.com"]);
 const LOCAL_PAGE_KEY = "ai_jobboard_current_page";
 const LOCAL_USER_KEY = "ai_jobboard_current_user";
-const JOBS_CACHE_KEY = "ai_jobboard_jobs_cache_v1";
+const BLOCKED_EMPLOYER_DOMAINS = new Set(["gmail.com", "yahoo.com", "outlook.com", "hotmail.com"]);
+const JOBS_CACHE_KEY = "ai_jobboard_jobs_cache_v2";
+const PUBLIC_JOB_STATUSES = new Set(["published", "approved"]);
+
+function isPublicJob(job) {
+  if (!PUBLIC_JOB_STATUSES.has(job?.status)) return false;
+  const rawExpiry = job?.expiresAt ?? job?.expires_at;
+  if (!rawExpiry) return true;
+  const expiry = new Date(rawExpiry);
+  return !Number.isNaN(expiry.getTime()) && expiry > new Date();
+}
 
 function getUserStorageId(user) {
   if (!user) return "";
@@ -122,7 +131,7 @@ function clearLegacyLocalJobCache() {
 function normalizeCachedJob(job) {
   return {
     ...job,
-    posted_at: job?.posted_at ? new Date(job.posted_at) : new Date(),
+    posted_at: job?.posted_at ? new Date(job.posted_at) : null,
   };
 }
 
@@ -131,7 +140,13 @@ function loadJobsCache() {
     const raw = localStorage.getItem(JOBS_CACHE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.map(normalizeCachedJob) : [];
+    if (!Array.isArray(parsed)) return [];
+    const cachedJobs = parsed.map(normalizeCachedJob);
+    const activePublicJobs = cachedJobs.filter(isPublicJob);
+    if (activePublicJobs.length !== cachedJobs.length) {
+      saveJobsCache(activePublicJobs);
+    }
+    return activePublicJobs;
   } catch {
     return [];
   }
@@ -308,6 +323,7 @@ export default function App() {
   const [applications, setApplications] = useState([]);
   const [applicationState, setApplicationState] = useState({ owner: null, status: "loading" });
   const [adminLoading, setAdminLoading] = useState(false);
+  const [adminRefresh, setAdminRefresh] = useState(0);
   const [adminJobsStatus, setAdminJobsStatus] = useState("loading");
   const [adminUsersFailed, setAdminUsersFailed] = useState(false);
   const toastTimerRef = useRef(null);
@@ -386,11 +402,11 @@ export default function App() {
         if (active) setJobsLoading(true);
       }
       try {
-        const data = await fetchJobsWithTimeout({ includeAll: false }, 5000);
+        const data = await fetchJobsWithTimeout({ includeAll: Boolean(user?.id) }, 5000);
         if (!active) return;
         const nextJobs = Array.isArray(data) ? data : [];
         setJobs(nextJobs);
-        saveJobsCache(nextJobs.filter(job => job.status !== "pending" && job.status !== "rejected"));
+        saveJobsCache(nextJobs.filter(isPublicJob));
       } catch (err) {
         if (!active) return;
         console.warn("Could not load jobs from Supabase:", err);
@@ -406,7 +422,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -414,7 +430,7 @@ export default function App() {
       if (!isAdmin || page !== "admin") return;
       setAdminJobsStatus("loading");
       try {
-        const data = await fetchJobsWithTimeout({ includeAll: true }, 5000);
+        const data = await fetchJobsWithTimeout({ includeAll: true }, 30000);
         if (active && Array.isArray(data)) {
           setJobs(data);
           setAdminJobsStatus("ready");
@@ -428,7 +444,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [isAdmin, page, sessionId]);
+  }, [isAdmin, page, sessionId, adminRefresh]);
 
   useEffect(() => {
     saveCurrentPage(window.location.pathname || getPagePath(page));
@@ -700,8 +716,8 @@ export default function App() {
       submitted_at: new Date().toISOString(),
     }, ...prev]);
     setApplyJob(null);
-    showToast("✓ Redirecting to application...");
-    setTimeout(() => window.open(job.apply_url, "_blank"), 500);
+    showToast("✓ Opening application...");
+    window.open(job.apply_url, "_blank", "noopener,noreferrer");
   };
 
   const handleSignIn = async () => {
@@ -851,7 +867,7 @@ export default function App() {
     setSelectedJob(null);
     setApplyJob(null);
     setJobs((currentJobs) => {
-      const publicJobs = currentJobs.filter(job => job.status !== "pending" && job.status !== "rejected");
+      const publicJobs = currentJobs.filter(isPublicJob);
       saveJobsCache(publicJobs);
       return publicJobs;
     });
@@ -871,12 +887,12 @@ export default function App() {
       await updateJobStatus(jobId, status);
       setJobs((prev) => {
         const nextJobs = prev.map((job) => (String(job.id) === String(jobId)
-          ? { ...job, status }
+          ? { ...job, status, expiresAt: status === "published" ? null : job.expiresAt }
           : job));
-        saveJobsCache(nextJobs.filter(job => job.status !== "pending" && job.status !== "rejected"));
+        saveJobsCache(nextJobs.filter(isPublicJob));
         return nextJobs;
       });
-      showToast(status === "approved" ? "✓ Job published" : "Job rejected");
+      showToast(status === "published" ? "✓ Job published" : "Job rejected");
       return true;
     } catch (err) {
       console.warn("Could not update remote job status:", err);
@@ -891,7 +907,7 @@ export default function App() {
       await deleteJob(jobId);
       setJobs((prev) => {
         const nextJobs = prev.filter((job) => String(job.id) !== String(jobId));
-        saveJobsCache(nextJobs.filter(job => job.status !== "pending" && job.status !== "rejected"));
+        saveJobsCache(nextJobs.filter(isPublicJob));
         return nextJobs;
       });
       showToast("✓ Job deleted");
@@ -906,25 +922,32 @@ export default function App() {
   const handleAddJob = async (job) => {
     const enrichedJob = {
       ...job,
-      posted_by: user?.id || user?.email || null,
+      posted_by: user?.id || null,
+      status: "pending_review",
     };
     try {
       const saved = await addJob(enrichedJob);
       setJobs((prev) => {
         const nextJobs = [saved, ...prev.filter((item) => String(item.id) !== String(saved.id))];
-        saveJobsCache(nextJobs.filter((jobItem) => jobItem.status !== "pending" && jobItem.status !== "rejected"));
+        saveJobsCache(nextJobs.filter(isPublicJob));
         return nextJobs;
       });
       return { ok: true, persisted: "supabase" };
     } catch (err) {
       const msg = err?.message || err?.error_description || String(err);
       console.error("Add job failed:", err);
-      showToast(msg.includes("relation") ? "Database table missing. Run the migration in Supabase." : `Could not save to DB: ${msg.slice(0, 50)}`);
+      const lowerMsg = msg.toLowerCase();
+      const friendlyMessage = lowerMsg.includes("row-level security")
+        ? "Could not submit job. Server-side posting is not configured correctly."
+        : msg.includes("relation")
+          ? "Database table missing. Run the migration in Supabase."
+          : `Could not save to DB: ${msg.slice(0, 50)}`;
+      showToast(friendlyMessage);
       return { ok: false, error: msg };
     }
   };
 
-  const visibleJobs = jobs.filter((job) => job.status !== "pending" && job.status !== "rejected");
+  const visibleJobs = jobs.filter(isPublicJob);
   const filteredJobs = filterAndSortJobs(visibleJobs, search, filters);
 
   if (page === "home") {
@@ -992,7 +1015,7 @@ export default function App() {
         jobsLoading={jobsLoading}
         page={page}
         setPage={navigateToPage}
-        jobs={visibleJobs}
+        jobs={userRole === "employer" ? jobs : visibleJobs}
         savedJobs={savedJobs}
         applications={applications}
         handleSave={handleSave}
@@ -1076,6 +1099,12 @@ export default function App() {
         jobsStatus={jobsLoading ? "loading" : adminJobsStatus}
         usersStatus={adminLoading ? "loading" : adminUsersFailed ? "error" : "ready"}
         applicationsStatus={applicationState.owner === sessionId ? applicationState.status : "loading"}
+        onRefresh={() => setAdminRefresh(value => value + 1)}
+        onEdited={updated => setJobs(previous => {
+          const next = previous.map(job => job.id === updated.id ? updated : job);
+          saveJobsCache(next.filter(isPublicJob));
+          return next;
+        })}
         onView={job => openJobDetail(job, "admin")}
         page={page}
         setPage={navigateToPage}
@@ -1085,7 +1114,7 @@ export default function App() {
         jobs={jobs}
         users={adminUsers}
         applications={applications}
-        onApprove={(id) => handleModerateJob(id, "approved")}
+        onApprove={(id) => handleModerateJob(id, "published")}
         onReject={(id) => handleModerateJob(id, "rejected")}
         onDelete={handleDeleteJob}
         onSelectCategory={handleCategorySelect}

@@ -21,6 +21,7 @@ export const EXPERIENCE_LEVEL_SUGGESTIONS = [
 export const JOB_CATEGORIES = [
   "AI Engineering",
   "Machine Learning",
+  "AI/ML Engineering",
   "Deep Learning",
   "NLP",
   "Computer Vision",
@@ -59,6 +60,7 @@ const LEGACY_EXPERIENCE_MAP = {
 
 const CATEGORY_META = {
   "AI Engineering": { icon: "⚡", color: "#8b5cf6" },
+  "AI/ML Engineering": { icon: "🧠", color: "#2563eb" },
   "Machine Learning": { icon: "🧠", color: "#2563eb" },
   "Deep Learning": { icon: "🧬", color: "#0f766e" },
   "NLP": { icon: "💬", color: "#7c3aed" },

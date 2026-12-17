@@ -5,11 +5,15 @@ import PageContainer from "../components/layout/PageContainer";
 import { Metrics, WorkspaceTabs } from "../components/layout/Workspace";
 import BoardIcon from "../components/ui/BoardIcon";
 import "../styles/admin.css";
+import JobSources from "./JobSources";
+import { editJob } from "../services/jobsService";
+import { JOB_CATEGORIES } from "../data/jobs";
 
 const tabs = [
   { id: "jobs", label: "Jobs" },
   { id: "users", label: "Users" },
   { id: "applications", label: "Applications" },
+  { id: "sources", label: "Job Sources" },
 ];
 const statuses = { pending_review: "Pending", pending: "Pending", published: "Published", approved: "Published", rejected: "Rejected", expired: "Expired" };
 const pageSize = 20;
@@ -57,7 +61,7 @@ function Records({ users, rows }) {
 
 export default function AdminPage({
   page, setPage, user, onSignOut, onSelectCategory, jobs, users, applications,
-  jobsStatus, usersStatus, applicationsStatus, onApprove, onReject, onDelete, onView,
+  jobsStatus, usersStatus, applicationsStatus, onApprove, onReject, onDelete, onView, onRefresh, onEdited,
 }) {
   const [selected, setSelected] = useState(0);
   const [query, setQuery] = useState("");
@@ -66,6 +70,21 @@ export default function AdminPage({
   const [deleting, setDeleting] = useState(null);
   const [pending, setPending] = useState(null);
   const [feedback, setFeedback] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [editError, setEditError] = useState("");
+  const editor = useRef(null);
+  async function saveEdit(event) {
+    event.preventDefault();
+    setPending(editing.id);
+    try {
+      onEdited(await editJob(editing, new FormData(event.currentTarget)));
+      editor.current.close();
+    } catch {
+      setEditError("Could not save. Check the required fields and HTTPS link.");
+    } finally {
+      setPending(null);
+    }
+  }
   const dialog = useRef(null);
   const locked = useRef(false);
 
@@ -81,11 +100,11 @@ export default function AdminPage({
   const term = query.trim().toLowerCase();
   const matches = jobs.filter(job =>
     (!status || statusLabel(job) === status) &&
-    [job.title, job.company, job.location, job.category, job.sourceName || "Manual"]
+    [job.title, job.company, job.location, job.category, job.sourceProvider, job.sourceName || "Manual"]
       .some(value => String(value || "").toLowerCase().includes(term))
   );
   const state = [jobsStatus, usersStatus, applicationsStatus][selected];
-  const items = [matches, users, applications][selected];
+  const items = [matches, users, applications, []][selected];
   const visible = items.slice(0, limit);
 
   async function moderate(job, action) {
@@ -126,11 +145,15 @@ export default function AdminPage({
             <div>
               <h2>{job.title}</h2>
               <p>{[job.company, job.location].filter(Boolean).join(" · ")}</p>
-              <p>{job.category || "Uncategorized"} · {job.sourceName || "Manual"} · Posted {formatDate(job.posted_at)}</p>
+              <p>{job.category || "Uncategorized"} · {job.sourceProvider || job.sourceName || "Manual"} · Posted {formatDate(job.posted_at)}</p>
+              {job.externalJobId && /^https:\/\//i.test(job.sourceUrl) && (
+                <a href={job.sourceUrl} target="_blank" rel="noreferrer">Original listing <BoardIcon name="external-link" size={13} /></a>
+              )}
             </div>
             <span className="board-tag">{statusLabel(job)}</span>
             <div className="moderation-actions">
               <button className="admin-view" onClick={() => onView(job)}>View job <BoardIcon name="arrow-right" size={14} /></button>
+              <button disabled={pending !== null} onClick={() => { setEditing(job); setEditError(""); editor.current.showModal(); }}>Edit</button>
               <button className="board-primary" disabled={pending !== null} onClick={() => moderate(job, onApprove)}>Approve</button>
               <button disabled={pending !== null} onClick={() => moderate(job, onReject)}>Reject</button>
               <button className="admin-delete" disabled={pending !== null}
@@ -151,9 +174,9 @@ export default function AdminPage({
           <h1>Admin dashboard</h1>
           <p>Manage job listings, users and applications.</p>
         </header>
-        <Metrics items={metrics} />
+        {selected !== 3 && <Metrics items={metrics} />}
         <WorkspaceTabs label="Manage" tabs={tabs} selected={selected}
-          onSelect={index => { setSelected(index); setLimit(pageSize); }}>
+          onSelect={index => { if (index === 0 && selected === 3) onRefresh(); setSelected(index); setLimit(pageSize); }}>
           {selected === 0 && (
             <div className="admin-tools">
               <label>
@@ -169,7 +192,7 @@ export default function AdminPage({
               {state === "ready" && <span role="status">{items.length} {items.length === 1 ? "job" : "jobs"}</span>}
             </div>
           )}
-          {renderRows()}
+          {selected === 3 ? <JobSources /> : renderRows()}
           {state === "ready" && items.length > limit && (
             <button className="admin-more" onClick={() => setLimit(limit + pageSize)}>Load more ({items.length - limit} remaining)</button>
           )}
@@ -179,6 +202,24 @@ export default function AdminPage({
         {feedback.message}
         <button aria-label="Dismiss" onClick={() => setFeedback(null)}><BoardIcon name="x" /></button>
       </div>}
+      <dialog ref={editor} className="job-editor" aria-label="Edit job" onClose={() => setEditing(null)}>
+        {editing && <form key={editing.id} className="source-form" onSubmit={saveEdit}>
+          <h2>Edit job</h2>
+          {["title", "company", "location"].map(name => (
+            <label key={name}>{name[0].toUpperCase() + name.slice(1)}<input name={name} required defaultValue={editing[name]} /></label>
+          ))}
+          <label>Category<select name="category" defaultValue={editing.category}>
+            {JOB_CATEGORIES.map(category => <option key={category}>{category}</option>)}
+          </select></label>
+          <label className="wide">Application URL<input name="apply_url" type="url" required defaultValue={editing.apply_url} /></label>
+          <label className="wide">Description<textarea name="description" rows={10} required defaultValue={editing.description} /></label>
+          {editError && <p role="alert">{editError}</p>}
+          <div className="moderation-actions">
+            <button type="button" onClick={() => editor.current.close()}>Cancel</button>
+            <button disabled={pending !== null} className="board-primary">Save changes</button>
+          </div>
+        </form>}
+      </dialog>
       <dialog ref={dialog} aria-labelledby="confirm-delete" onClose={() => setDeleting(null)}>
         <h2 id="confirm-delete">Delete spam permanently?</h2>
         <p>{deleting?.title} at {deleting?.company} will be deleted. This cannot be undone.</p>

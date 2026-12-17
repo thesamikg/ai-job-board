@@ -20,7 +20,7 @@ export default function JobCard({ job, onClick, row = false, onSave, saved = fal
   const showSalary = hasSalaryRange(job);
 
   if (row) {
-    const posted = new Date(job.posted_at).getTime();
+    const posted = job.posted_at ? new Date(job.posted_at).getTime() : NaN;
     const listing = (
       <button className="board-row" onClick={() => onClick(job)}>
         <span className="row-logo" aria-hidden="true">
