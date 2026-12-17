@@ -37,6 +37,12 @@ $$;
 revoke all on function public.is_admin() from public;
 grant execute on function public.is_admin() to anon, authenticated;
 
+-- Earlier projects only allowed job_seeker and employer. The policies
+-- below reserve the admin value for an explicitly allowlisted user.
+alter table public.profiles drop constraint if exists profiles_role_check;
+alter table public.profiles add constraint profiles_role_check
+  check(role in ('job_seeker','employer','admin'));
+
 -- Profiles: users can maintain their own non-admin profile; admins can read all.
 drop policy if exists "Users can manage own profile" on public.profiles;
 drop policy if exists "Authenticated can read profiles" on public.profiles;
