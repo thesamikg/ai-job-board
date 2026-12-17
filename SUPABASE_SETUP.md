@@ -45,9 +45,13 @@ If you want Google sign-in to work:
 
 1. In Supabase, go to **Authentication** → **Providers** → **Google**
 2. Enable the provider and add your Google OAuth client ID/secret
-3. Add your app URL to the allowed redirect URLs
-   - Local: `http://localhost:5173`
-   - Production: your deployed site URL
+3. In **Authentication → URL Configuration**, set **Site URL** to `https://airoboticsjob.com`. Allow the exact return paths below. Add corresponding paths for any additional local origins you use.
+   - `https://airoboticsjob.com/dashboard` for Google and email confirmation
+   - `https://airoboticsjob.com/login` for password recovery
+   - `http://localhost:5173/dashboard` and `http://localhost:5173/login`
+   - `http://127.0.0.1:5173/dashboard` and `http://127.0.0.1:5173/login`
+4. In Google Cloud, the authorized redirect URI is the Supabase provider callback `https://<project-ref>.supabase.co/auth/v1/callback`. Supabase handles the Google response and redirects to the app. Keep the default confirmation and recovery templates using `{{ .ConfirmationURL }}`.
+5. Keep the existing browser Supabase URL and anon key. The app selects the production origin or the current loopback origin without an additional environment variable. The Netlify alias redirects to the canonical host before the app starts. Sessions stored under a previous origin require signing in again.
 
 The service-role key is server-only. Never expose it with a `VITE_` prefix.
 
