@@ -15,10 +15,11 @@ const tabs = [
   { id: "applications", label: "Applications" },
   { id: "sources", label: "Job Sources" },
 ];
-const statuses = { pending_review: "Pending", pending: "Pending", published: "Published", approved: "Published", rejected: "Rejected", expired: "Expired" };
+const statuses = { pending_review: "Pending review", pending: "Pending review", published: "Published", approved: "Published", rejected: "Rejected", expired: "Expired" };
 const pageSize = 20;
 
 function displayJobStatus(job) {
+  if (job?.status === "rejected") return "rejected";
   if (job?.expiresAt) {
     const expiresAt = new Date(job.expiresAt);
     if (!Number.isNaN(expiresAt.getTime()) && expiresAt <= new Date()) return "expired";
@@ -61,11 +62,11 @@ function Records({ users, rows }) {
 
 export default function AdminPage({
   page, setPage, user, onSignOut, onSelectCategory, jobs, users, applications,
-  jobsStatus, usersStatus, applicationsStatus, onApprove, onReject, onDelete, onView, onRefresh, onEdited,
+  jobsStatus, usersStatus, applicationsStatus, onApprove, onReject, onUnpublish, onDelete, onView, onRefresh, onEdited,
 }) {
   const [selected, setSelected] = useState(0);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(statuses.pending_review);
   const [limit, setLimit] = useState(pageSize);
   const [deleting, setDeleting] = useState(null);
   const [pending, setPending] = useState(null);
@@ -75,13 +76,17 @@ export default function AdminPage({
   const editor = useRef(null);
   async function saveEdit(event) {
     event.preventDefault();
+    if (locked.current) return;
+    locked.current = true;
     setPending(editing.id);
     try {
       onEdited(await editJob(editing, new FormData(event.currentTarget)));
+      setFeedback({ message: "Job changes saved." });
       editor.current.close();
     } catch {
       setEditError("Could not save. Check the required fields and HTTPS link.");
     } finally {
+      locked.current = false;
       setPending(null);
     }
   }
@@ -89,7 +94,7 @@ export default function AdminPage({
   const locked = useRef(false);
 
   const metrics = [
-    { label: "Pending jobs", icon: "clock", count: jobs.filter(job => statusLabel(job) === "Pending").length },
+    { label: "Pending jobs", icon: "clock", count: jobs.filter(job => statusLabel(job) === statuses.pending_review).length },
     { label: "Published jobs", icon: "circle-check", count: jobs.filter(job => statusLabel(job) === "Published").length },
     { label: "Users", icon: "users", count: users.length },
     { label: "Applications", icon: "file-text", count: applications.length },
@@ -99,7 +104,7 @@ export default function AdminPage({
 
   const term = query.trim().toLowerCase();
   const matches = jobs.filter(job =>
-    (!status || statusLabel(job) === status) &&
+    statusLabel(job) === status &&
     [job.title, job.company, job.location, job.category, job.sourceProvider, job.sourceName || "Manual"]
       .some(value => String(value || "").toLowerCase().includes(term))
   );
@@ -113,12 +118,12 @@ export default function AdminPage({
     setPending(job.id);
     setFeedback(null);
     try {
-      const success = await action(job.id);
+      const success = await action(job);
       if (!success) throw new Error();
-      const result = action === onApprove ? "published" : action === onReject ? "rejected" : "deleted";
+      const result = action === onApprove ? "published" : action === onReject ? "rejected" : action === onUnpublish ? "unpublished" : "deleted";
       setFeedback({ message: job.title + " was " + result + "." });
     } catch {
-      setFeedback({ error: true, message: "Could not update " + job.title + ". Please try again." });
+      setFeedback({ error: true, message: "Could not update " + job.title + ". Refresh the queue and try again." });
     } finally {
       locked.current = false;
       setPending(null);
@@ -128,12 +133,23 @@ export default function AdminPage({
   function renderRows() {
     if (state === "loading") return <p role="status" className="admin-state">Loading {tabs[selected].id}…</p>;
     if (state === "error") return (
-      <div role="alert" className="admin-state">Could not load {tabs[selected].id}. <button onClick={() => window.location.reload()}>Retry</button></div>
+      <div role="alert" className="admin-state">Could not load {tabs[selected].id}. <button onClick={() => selected === 0 ? onRefresh() : window.location.reload()}>Retry</button></div>
+    );
+    if (selected === 0 && status === statuses.pending_review && metrics[0].count === 0) return (
+      <div className="admin-state">
+        <h2>You're all caught up</h2>
+        <p>There are no jobs waiting for review.</p>
+        <a href="#sources-panel" onClick={event => {
+          event.preventDefault();
+          setSelected(3);
+          document.getElementById("sources-tab")?.focus();
+        }}>Manage job sources</a>
+      </div>
     );
     if (!items.length) return (
       <div className="admin-state">
-        {selected === 0 && (query || status) ? (
-          <>No jobs match these filters. <button onClick={() => { setQuery(""); setStatus(""); }}>Clear filters</button></>
+        {selected === 0 ? (
+          <>No jobs match these filters. <button onClick={() => { setQuery(""); setStatus(statuses.pending_review); }}>Clear filters</button></>
         ) : `No ${tabs[selected].id} available.`}
       </div>
     );
@@ -154,10 +170,20 @@ export default function AdminPage({
             <div className="moderation-actions">
               <button className="admin-view" onClick={() => onView(job)}>View job <BoardIcon name="arrow-right" size={14} /></button>
               <button disabled={pending !== null} onClick={() => { setEditing(job); setEditError(""); editor.current.showModal(); }}>Edit</button>
-              <button className="board-primary" disabled={pending !== null} onClick={() => moderate(job, onApprove)}>Approve</button>
-              <button disabled={pending !== null} onClick={() => moderate(job, onReject)}>Reject</button>
-              <button className="admin-delete" disabled={pending !== null}
-                onClick={() => { setDeleting(job); dialog.current.showModal(); }}>Delete spam</button>
+              {status === statuses.published ? (
+                <button disabled={pending !== null} onClick={() => moderate(job, onUnpublish)}>Unpublish</button>
+              ) : (
+                <>
+                  <button className="board-primary" disabled={pending !== null} onClick={() => moderate(job, onApprove)}>
+                    {status === statuses.expired ? "Republish" : "Approve"}
+                  </button>
+                  {status === statuses.pending_review && (
+                    <button disabled={pending !== null} onClick={() => moderate(job, onReject)}>Reject</button>
+                  )}
+                  <button className="admin-delete" disabled={pending !== null}
+                    onClick={() => { setDeleting(job); dialog.current.showModal(); }}>Delete spam</button>
+                </>
+              )}
               {pending === job.id && <span role="status">Updating…</span>}
             </div>
           </li>
@@ -176,7 +202,7 @@ export default function AdminPage({
         </header>
         {selected !== 3 && <Metrics items={metrics} />}
         <WorkspaceTabs label="Manage" tabs={tabs} selected={selected}
-          onSelect={index => { if (index === 0 && selected === 3) onRefresh(); setSelected(index); setLimit(pageSize); }}>
+          onSelect={index => { if (selected === 3 && index !== 3) onRefresh(); setSelected(index); setLimit(pageSize); }}>
           {selected === 0 && (
             <div className="admin-tools">
               <label>
@@ -186,7 +212,6 @@ export default function AdminPage({
               </label>
               <select aria-label="Filter by status" value={status}
                 onChange={event => { setStatus(event.target.value); setLimit(pageSize); }}>
-                <option value="">All statuses</option>
                 {[...new Set(Object.values(statuses))].map(value => <option key={value}>{value}</option>)}
               </select>
               {state === "ready" && <span role="status">{items.length} {items.length === 1 ? "job" : "jobs"}</span>}

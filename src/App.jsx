@@ -387,7 +387,10 @@ export default function App() {
     }
   };
 
+  const loadingAdminQueue = isAdmin && page === "admin";
   useEffect(() => {
+    // A slower public/cache request must never overwrite a moderation result.
+    if (loadingAdminQueue) return;
     let active = true;
     async function loadJobs() {
       setJobsFailed(false);
@@ -422,7 +425,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, loadingAdminQueue]);
 
   useEffect(() => {
     let active = true;
@@ -438,6 +441,8 @@ export default function App() {
       } catch (err) {
         if (active) setAdminJobsStatus("error");
         if (active) console.warn("Could not load full admin jobs:", err);
+      } finally {
+        if (active) setJobsLoading(false);
       }
     }
     loadAdminJobs();
@@ -880,40 +885,34 @@ export default function App() {
     }
   };
 
-  const handleModerateJob = async (jobId, status) => {
+  const handleModerateJob = async (target, status) => {
     if (!isAdmin) return false;
     try {
-      await updateJobStatus(jobId, status);
+      const updated = await updateJobStatus(target, status);
       setJobs((prev) => {
-        const nextJobs = prev.map((job) => (String(job.id) === String(jobId)
-          ? { ...job, status, expiresAt: status === "published" ? null : job.expiresAt }
-          : job));
+        const nextJobs = prev.map(job => job.id === updated.id ? updated : job);
         saveJobsCache(nextJobs.filter(isPublicJob));
         return nextJobs;
       });
-      showToast(status === "published" ? "✓ Job published" : "Job rejected");
       return true;
     } catch (err) {
       console.warn("Could not update remote job status:", err);
-      showToast(err?.message || "Could not update job status.");
       return false;
     }
   };
 
-  const handleDeleteJob = async (jobId) => {
+  const handleDeleteJob = async (target) => {
     if (!isAdmin) return false;
     try {
-      await deleteJob(jobId);
+      await deleteJob(target);
       setJobs((prev) => {
-        const nextJobs = prev.filter((job) => String(job.id) !== String(jobId));
+        const nextJobs = prev.filter(job => job.id !== target.id);
         saveJobsCache(nextJobs.filter(isPublicJob));
         return nextJobs;
       });
-      showToast("✓ Job deleted");
       return true;
     } catch (err) {
       console.warn("Could not delete remote job:", err);
-      showToast(err?.message || "Could not delete job.");
       return false;
     }
   };
@@ -1113,8 +1112,9 @@ export default function App() {
         jobs={jobs}
         users={adminUsers}
         applications={applications}
-        onApprove={(id) => handleModerateJob(id, "published")}
-        onReject={(id) => handleModerateJob(id, "rejected")}
+        onApprove={job => handleModerateJob(job, "published")}
+        onUnpublish={job => handleModerateJob(job, "expired")}
+        onReject={job => handleModerateJob(job, "rejected")}
         onDelete={handleDeleteJob}
         onSelectCategory={handleCategorySelect}
       />

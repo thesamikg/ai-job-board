@@ -4,7 +4,8 @@ import { loadConfig } from "../lib/job-ingestion/config.mjs";
 import { fetchSourceJobs, mapGreenhouseJob } from "../lib/job-ingestion/providers.mjs";
 import { normalizeCandidate, evaluateRelevance } from "../lib/job-ingestion/normalize.mjs";
 import { runJobSync } from "../lib/job-ingestion/sync.mjs";
-import { manage, sourceFields } from "../lib/job-ingestion/admin.mjs";
+import { selectImports } from "../lib/job-ingestion/selection.mjs";
+import { manage, sourceFields, nextScheduledSync } from "../lib/job-ingestion/admin.mjs";
 import admin from "../netlify/functions/job-sources.mjs";
 import schedule from "../netlify/functions/sync-jobs.mjs";
 import background from "../netlify/functions/job-sync-background.mjs";
@@ -22,7 +23,8 @@ const job = {
   id: 4,
   title: "ML Engineer",
   absolute_url: "https://example.org/jobs/4",
-  content: "Build models",
+  content:
+    "Build models and deploy machine learning systems for autonomous robots. Work closely with the robotics research team.",
   updated_at: "2025-01-01",
 };
 const payload = { jobs: [job], meta: { total: 1 } };
@@ -196,6 +198,7 @@ test("a failed source records failure without expiry and the next source still c
           return this;
         },
         single() {
+          if (table === "job_import_progress") return { data: { daily_limit: 30, imported: 0 } };
           return { data: { id: logs.length } };
         },
         update(values) {
@@ -207,6 +210,7 @@ test("a failed source records failure without expiry and the next source still c
       return query;
     },
     rpc(name, args) {
+      if (name === "job_import_candidates") return { data: { 4: job.absolute_url } };
       writes.push({ name, args });
       return { data: { inserted: 1 } };
     },
@@ -308,4 +312,116 @@ test("source lifecycle validates before enabling and restores the removed identi
   assert.equal(row.key, "stable");
   assert.equal(row.removed_at, null);
   assert.equal(feed.mock.callCount(), 2);
+});
+
+test("daily settings reject invalid inputs and the next sync follows 03:17 UTC", async () => {
+  for (const dailyLimit of [-1, 0.5, "30", null, 2147483648]) {
+    assert.match(await manage({}, { action: "limit", dailyLimit }), /whole number/);
+  }
+  assert.equal(nextScheduledSync(new Date("2026-12-31T03:16:59Z")), "2026-12-31T03:17:00.000Z");
+  assert.equal(nextScheduledSync(new Date("2026-12-31T03:17:00Z")), "2027-01-01T03:17:00.000Z");
+});
+
+function candidate(i, fields = {}) {
+  const url = "https://example.org/jobs/" + i;
+  return {
+    urlKey: url,
+    job: {
+      company: "A",
+      category: "Robotics",
+      source_provider: "greenhouse",
+      external_job_id: String(i),
+      apply_url: url,
+      duplicate_hash: String(i),
+      description: job.content,
+      relevance_score: 65,
+      posted_at: "2026-12-01",
+      ...fields,
+    },
+  };
+}
+
+test("ranking favors recent, complete, relevant, paid roles and diverse choices", async () => {
+  const now = Date.parse("2026-12-02");
+  const first = candidate(1, { salary_min: 80000, salary_max: 120000, currency: "USD", skills: ["ROS"] });
+  const other = candidate(2, { company: "B", category: "ML" });
+  const pool = [
+    candidate(3),
+    candidate(4, { company: "B" }),
+    first,
+    other,
+    candidate(5, { company: "C", description: "Coming soon" }),
+  ];
+  assert.deepEqual([...(await selectImports(pool, 2, now))], [first.job, other.job]);
+  for (const fields of [{ posted_at: "2020-01-01" }, { posted_at: null }, { relevance_score: 50 }]) {
+    assert.deepEqual([...(await selectImports([candidate(0, fields), other], 1, now))], [other.job]);
+  }
+  const repeated = [first, { ...candidate(7), urlKey: first.urlKey }, candidate(9, { duplicate_hash: "1" })];
+  assert.equal((await selectImports(repeated, 30, now)).size, 1);
+  assert.equal((await selectImports(pool, 0)).size, 0);
+});
+
+test("only provider pages receive bounded HEAD checks, confirmed dead links are skipped", async (t) => {
+  const checks = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(new URL(url).hostname, "jobs.lever.co");
+    assert.equal(options.method, "HEAD");
+    assert.equal(options.redirect, "manual");
+    checks.push(url);
+    return new Response(null, { status: url.endsWith("dead") ? 410 : 200 });
+  });
+  const live = candidate(3, { source_provider: "lever", apply_url: "https://jobs.lever.co/site/live" });
+  const dead = candidate(2, { source_provider: "lever", apply_url: "https://jobs.lever.co/site/dead" });
+  const selected = await selectImports([candidate(1), dead, live], 1);
+  assert.deepEqual([...selected], [live.job]);
+  assert.equal(checks.length, 2);
+});
+
+test("single-source and all-source syncs refresh complete snapshots when the shared limit is reached", async (t) => {
+  const writes = [];
+  t.mock.method(globalThis, "fetch", async () => Response.json(payload));
+  const db = {
+    from(table) {
+      return {
+        data: table === "job_sources" ? [board] : [],
+        select() {
+          return this;
+        },
+        order() {
+          return this;
+        },
+        eq() {
+          return this;
+        },
+        is() {
+          return this;
+        },
+        lt() {
+          return this;
+        },
+        update() {
+          return this;
+        },
+        insert() {
+          return this;
+        },
+        single() {
+          return {
+            data: table === "job_import_progress" ? { imported: 30, daily_limit: 30 } : { id: "run" },
+          };
+        },
+      };
+    },
+    rpc(name, args) {
+      assert.equal(name, "apply_job_snapshot");
+      writes.push(args);
+      return { data: { inserted: 0, updated: 1 } };
+    },
+  };
+  for (const sourceKeys of [[], [board.key]]) assert.ok((await runJobSync({ db, sourceKeys })).ok);
+  assert.equal(writes.length, 2);
+  for (const snapshot of writes) {
+    assert.deepEqual(snapshot.p_seen, ["4"]);
+    assert.equal(snapshot.p_jobs[0].defer_import, true);
+  }
 });

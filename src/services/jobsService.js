@@ -163,23 +163,26 @@ export async function addJob(job) {
   return { ...job, id: payload.job?.id, status: payload.job?.status || "pending_review" };
 }
 
-export async function updateJobStatus(jobId, status) {
-  if (!isSupabaseConfigured || !supabase) {
-    throw new Error("Supabase is not configured");
-  }
-  const updates = {
-    status,
-    updated_at: new Date().toISOString(),
-    ...(status === "published" ? { expires_at: null } : {}),
-  };
-  const { error } = await supabase.from("jobs").update(updates).eq("id", jobId).select("id").single();
-  if (error) throw error;
+// Require the exact state the moderator reviewed. A stale click in another
+// tab must not overwrite a decision or delete a newly published job.
+function reviewedJob(query, job) {
+  const row = query.eq("id", job.id).eq("status", job.status);
+  return job.expiresAt ? row.eq("expires_at", job.expiresAt) : row.is("expires_at", null);
 }
 
-export async function deleteJob(jobId) {
-  if (!isSupabaseConfigured || !supabase) {
-    throw new Error("Supabase is not configured");
-  }
-  const { error } = await supabase.from("jobs").delete().eq("id", jobId).select("id").single();
+export async function updateJobStatus(job, status) {
+  if (!isSupabaseConfigured || !supabase) throw new Error("Supabase is not configured");
+  const now = new Date().toISOString();
+  const updates = { status, updated_at: now };
+  if (status === "published") updates.expires_at = null;
+  if (status === "expired") updates.expires_at = now;
+  const { data, error } = await reviewedJob(supabase.from("jobs").update(updates), job).select("*").single();
+  if (error) throw error;
+  return toJob(data);
+}
+
+export async function deleteJob(job) {
+  if (!isSupabaseConfigured || !supabase) throw new Error("Supabase is not configured");
+  const { error } = await reviewedJob(supabase.from("jobs").delete(), job).select("id").single();
   if (error) throw error;
 }
