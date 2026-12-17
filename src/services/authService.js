@@ -1,9 +1,10 @@
+import { authRedirects } from "./authRedirects.js";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 
 export async function requestPasswordReset(email) {
   if (!supabase) throw new Error("Authentication unavailable");
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: new URL("/login", window.location.origin).href,
+    redirectTo: authRedirects().recovery,
   });
   if (error) throw error;
 }
@@ -37,6 +38,7 @@ export async function signUpWithPassword(email, password, role = "job_seeker", c
     email,
     password,
     options: {
+      emailRedirectTo: authRedirects().dashboard,
       data: {
         role,
         company_name: companyName || "",
@@ -50,13 +52,13 @@ export async function signUpWithPassword(email, password, role = "job_seeker", c
 /**
  * Sign in with Google OAuth
  */
-export async function signInWithGoogle(redirectTo) {
+export async function signInWithGoogle() {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error("Supabase is not configured");
   }
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: redirectTo ? { redirectTo } : undefined,
+    options: { redirectTo: authRedirects().dashboard, skipBrowserRedirect: true },
   });
   if (error) throw error;
   return data;

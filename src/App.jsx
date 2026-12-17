@@ -839,9 +839,8 @@ export default function App() {
     setAuthLoading(true);
     try {
       localStorage.setItem(PENDING_SIGNUP_ROLE_KEY, signupRole);
-      const redirectTo = window.location.origin + window.location.pathname;
       const { url } = await withTimeout(
-        signInWithGoogle(redirectTo),
+        signInWithGoogle(),
         10000,
         "Google sign-in timed out. Please try again."
       );
@@ -851,7 +850,7 @@ export default function App() {
       }
       localStorage.removeItem(PENDING_SIGNUP_ROLE_KEY);
       showToast("Google sign-in did not return a redirect URL.");
-    } catch (err) {
+    } catch {
       localStorage.removeItem(PENDING_SIGNUP_ROLE_KEY);
       showToast("Google sign-in failed. Please try again.");
     } finally {
