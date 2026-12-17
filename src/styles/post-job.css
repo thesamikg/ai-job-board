@@ -1,6 +1,5 @@
 .board .post-main {
   max-width: 680px;
-  padding-bottom: 40px;
 }
 .post-heading, .post-upload, .post-skill-input, .post-skills, .post-tools {
   display: flex;
@@ -13,8 +12,8 @@
   border-top: 1px solid var(--line);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 18px;
-  padding: 26px 0;
+  gap: 16px;
+  padding: var(--section) 0;
 }
 .post-form section > h2, .post-heading h2 {
   font: 600 19px/1.35 Geist, system-ui, sans-serif;
@@ -54,7 +53,7 @@
 .post-form input[aria-invalid=true], .post-form .post-editor[data-error=true] { border-color: #b42318; }
 .post-error { margin: 6px 0 0; font-size: 13px; color: #b42318; overflow-wrap: anywhere; }
 .post-error[role=alert] { margin: 0 0 12px; }
-.post-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
+.post-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 16px; }
 .post-pay { grid-template-columns: 1fr 1fr 124px; }
 .post-pair > div { min-width: 0; }
 .post-form button:not(.board-primary), .post-form .post-outline {
@@ -64,7 +63,7 @@
   gap: 6px;
   background: white;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: 8px;
   font-size: 13px;
   color: var(--muted);
   cursor: pointer;
@@ -141,7 +140,6 @@
 .post-form button.post-cancel { display: flex; margin: 10px auto 0; padding: 9px 16px; }
 @media (max-width: 600px) {
   .post-pair { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .post-form section { padding: 22px 0; gap: 16px; }
   .post-form :is(input:not([type=file], [type=radio]), select), .post-form .rich-editor-surface { font-size: 16px; }
   .post-form .post-tools button { width: 11.5%; }
   .post-form .post-heading small { margin-left: 0; }

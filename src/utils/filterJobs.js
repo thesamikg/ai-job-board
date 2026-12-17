@@ -1,3 +1,5 @@
+import { getWorkModeLabel, hasSalaryRange } from "./jobHelpers.js";
+
 export function filterAndSortJobs(jobs, search, filters) {
   const titleQuery = String(search?.title || "").trim().toLowerCase();
   const locationQuery = String(search?.location || "").trim().toLowerCase();
@@ -17,6 +19,9 @@ export function filterAndSortJobs(jobs, search, filters) {
       const location = String(j.location || "").toLowerCase();
       if (locationQuery && !location.includes(locationQuery)) return false;
       if (filters?.remote && !j.remote) return false;
+      if (filters?.mode && getWorkModeLabel(j) !== filters.mode) return false;
+      if (filters?.types?.length && !filters.types.includes(j.job_type)) return false;
+      if (filters?.salary && !hasSalaryRange(j)) return false;
       if (filters?.exp && j.experience_level !== filters.exp) return false;
       if (selectedSkills.length > 0 && !selectedSkills.some(s => skills.includes(s))) return false;
       return true;

@@ -14,7 +14,7 @@ import { extractPlainText, sanitizeRichText } from "../utils/richText";
 
 import BoardIcon from "../components/ui/BoardIcon";
 import BoardFooter from "../components/layout/BoardFooter";
-import "../styles/board.css";
+import PageContainer from "../components/layout/PageContainer";
 import "../styles/post-job.css";
 
 const SPONSORED_JOB_CHECKOUT_URL = "https://checkout.dodopayments.com/buy/pdt_0Nd5ugJMgvqp2vu79KUUC?quantity=1";
@@ -360,7 +360,7 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
   return (
     <div className="site-shell board">
       <Navbar page={page} setPage={setPage} user={user} onSignOut={onSignOut} isAdmin={isAdmin} canPostJobs={canPostJobs} onSelectCategory={onSelectCategory} />
-      <main className="board-width post-main">
+      <PageContainer className="post-main">
         <header className="board-heading">
           <div className="post-heading">
             <h1>Post a job</h1>
@@ -535,7 +535,7 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
           </button>
           <button className="post-cancel" type="button" disabled={isSubmitting} onClick={() => setPage("jobs")}>Cancel</button>
         </form>
-      </main>
+      </PageContainer>
       <BoardFooter setPage={setPage} />
       <Toast message={toast.message} visible={toast.visible} />
     </div>

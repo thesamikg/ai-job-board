@@ -141,7 +141,7 @@ export default function Navbar({
                     <strong>{displayName}</strong>
                     <span>{email}</span>
                   </div>
-                  <button onClick={() => goTo("dashboard")}>Open dashboard</button>
+                  <button aria-current={page === "dashboard" ? "page" : undefined} onClick={() => goTo("dashboard")}>Open dashboard</button>
                   <button
                     onClick={() => {
                       closeMenus();
@@ -176,7 +176,7 @@ export default function Navbar({
       {menuOpen && (
         <div className="nav-mobile-menu">
           <div className="new-mobile-nav">
-            <button onClick={() => goTo("jobs")}>Find Jobs <span>→</span></button>
+            <button aria-current={page === "jobs" ? "page" : undefined} onClick={() => goTo("jobs")}>Find Jobs <span>→</span></button>
             <div className="mobile-fields">
               <span>Browse Fields</span>
               {FEATURED_CATEGORY_OPTIONS.map((category) => (
@@ -189,8 +189,8 @@ export default function Navbar({
             </div>
             {isSignedIn ? (
               <>
-                <button onClick={() => goTo("dashboard")}>Dashboard <span>→</span></button>
-                {isAdmin && <button onClick={() => goTo("admin")}>Admin <span>→</span></button>}
+                <button aria-current={page === "dashboard" ? "page" : undefined} onClick={() => goTo("dashboard")}>Dashboard <span>→</span></button>
+                {isAdmin && <button aria-current={page === "admin" ? "page" : undefined} onClick={() => goTo("admin")}>Admin <span>→</span></button>}
                 <button onClick={() => { closeMenus(); onSignOut(); }}>Sign out <span>→</span></button>
               </>
             ) : (

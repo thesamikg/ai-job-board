@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { HomePage, JobsPage, DashboardPage, LoginPage, AddJobPage, AdminPage, JobDetailPage } from "./pages";
 import { filterAndSortJobs } from "./utils/filterJobs";
+import { readJobQuery } from "./utils/jobQuery";
 import { fetchJobs, addJob, updateJobStatus, deleteJob } from "./services/jobsService";
 import { subscribeEmail } from "./services/newsletterService";
 import { signInWithPassword, signUpWithPassword, signInWithGoogle, getSession, onAuthStateChange, signOut, isEmailRegistered } from "./services/authService";
@@ -282,30 +283,43 @@ function buildDocumentTitle(page, job) {
 export default function App() {
   const [jobs, setJobs] = useState([]);
   const [jobsLoading, setJobsLoading] = useState(true);
+  const [jobsFailed, setJobsFailed] = useState(false);
   const [page, setPageState] = useState(() => parseAppRoute(loadCurrentPage()).page);
   const [selectedJob, setSelectedJob] = useState(null);
   const [jobDetailReturnPage, setJobDetailReturnPage] = useState("jobs");
   const [applyJob, setApplyJob] = useState(null);
   const [savedJobs, setSavedJobs] = useState([]);
   const [toast, setToast] = useState({ message: "", visible: false });
-  const [search, setSearch] = useState({ title: "", location: "" });
-  const [filters, setFilters] = useState({ category: "", remote: false, skills: [], exp: "", sort: "newest" });
+  const [initialQuery] = useState(() => readJobQuery(page === "jobs" ? window.location.search : ""));
+  const [search, setSearch] = useState(initialQuery.search);
+  const [filters, setFilters] = useState(initialQuery.filters);
   const [emailInput, setEmailInput] = useState("");
   const [subscribed, setSubscribed] = useState(false);
   const [subscribeLoading, setSubscribeLoading] = useState(false);
   const [user, setUser] = useState(loadCurrentUser);
+  const [sessionId, setSessionId] = useState(undefined);
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
   const [signupRole, setSignupRole] = useState("job_seeker");
   const [signupCompanyName, setSignupCompanyName] = useState("");
-  const [recovering, setRecovering] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [adminUsers, setAdminUsers] = useState([]);
   const [applications, setApplications] = useState([]);
+  const [applicationState, setApplicationState] = useState({ owner: null, status: "loading" });
   const [adminLoading, setAdminLoading] = useState(false);
+  const [adminJobsStatus, setAdminJobsStatus] = useState("loading");
+  const [adminUsersFailed, setAdminUsersFailed] = useState(false);
+  const toastTimerRef = useRef(null);
   const userRole = user?.role || "job_seeker";
-  const isAdmin = userRole === "admin";
+  const isAdmin = Boolean(sessionId && sessionId === user?.id && userRole === "admin");
   const canPostJobs = userRole === "employer";
+
+  useEffect(() => () => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+  }, []);
   
   const applySessionUser = async (sessionUser, preferredRole = "job_seeker") => {
     if (!sessionUser) {
@@ -344,7 +358,9 @@ export default function App() {
     const nextTitle = buildDocumentTitle(nextPage);
     const historyMethod = replace ? "replaceState" : "pushState";
 
-    window.history[historyMethod]({ page: nextPage }, "", targetPath);
+    const state = { page: nextPage };
+    if (nextPage === "dashboard" && options.dashboardTab) state.dashboardTab = options.dashboardTab;
+    window.history[historyMethod](state, "", targetPath);
     document.title = nextTitle;
     if (nextPage !== "jobDetail") {
       setSelectedJob(null);
@@ -356,46 +372,63 @@ export default function App() {
   };
 
   useEffect(() => {
+    let active = true;
     async function loadJobs() {
+      setJobsFailed(false);
       clearLegacyLocalJobCache();
       const cachedJobs = loadJobsCache();
       if (cachedJobs.length > 0) {
-        setJobs(cachedJobs);
-        setJobsLoading(false);
+        if (active) {
+          setJobs(cachedJobs);
+          setJobsLoading(false);
+        }
       } else {
-        setJobsLoading(true);
+        if (active) setJobsLoading(true);
       }
       try {
         const data = await fetchJobsWithTimeout({ includeAll: false }, 5000);
+        if (!active) return;
         const nextJobs = Array.isArray(data) ? data : [];
         setJobs(nextJobs);
-        saveJobsCache(nextJobs);
+        saveJobsCache(nextJobs.filter(job => job.status !== "pending" && job.status !== "rejected"));
       } catch (err) {
+        if (!active) return;
         console.warn("Could not load jobs from Supabase:", err);
         if (cachedJobs.length === 0) {
+          setJobsFailed(true);
           setJobs([]);
         }
       } finally {
-        setJobsLoading(false);
+        if (active) setJobsLoading(false);
       }
     }
     loadJobs();
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
+    let active = true;
     async function loadAdminJobs() {
       if (!isAdmin || page !== "admin") return;
+      setAdminJobsStatus("loading");
       try {
         const data = await fetchJobsWithTimeout({ includeAll: true }, 5000);
-        if (Array.isArray(data)) {
+        if (active && Array.isArray(data)) {
           setJobs(data);
+          setAdminJobsStatus("ready");
         }
       } catch (err) {
-        console.warn("Could not load full admin jobs:", err);
+        if (active) setAdminJobsStatus("error");
+        if (active) console.warn("Could not load full admin jobs:", err);
       }
     }
     loadAdminJobs();
-  }, [isAdmin, page]);
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, page, sessionId]);
 
   useEffect(() => {
     saveCurrentPage(window.location.pathname || getPagePath(page));
@@ -441,14 +474,25 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    getSession().then(async ({ data: { session } }) => {
-      if (!active) return;
-      if (session?.user) {
-        await applySessionUser(session.user);
-      }
-    });
+    getSession()
+      .then(async ({ data: { session } }) => {
+        if (!active) return;
+        setSessionId(session?.user?.id || null);
+        if (session?.user) {
+          await applySessionUser(session.user);
+          return;
+        }
+        setUser(null);
+        saveCurrentUser(null);
+        setSavedJobs([]);
+      })
+      .catch(() => {
+        if (active) setSessionId(null);
+        console.warn("Could not restore auth session");
+      });
     const unsubscribe = onAuthStateChange((event, session) => {
       if (!active) return;
+      setSessionId(session?.user?.id || null);
       if (event === "PASSWORD_RECOVERY" && session?.user) {
         navigateToPage("login", { replace: true });
         setRecovering(true);
@@ -479,6 +523,11 @@ export default function App() {
       setRecovering(false);
       setLoginPassword("");
       const route = parseAppRoute(window.location.pathname);
+      if (route.page === "jobs") {
+        const query = readJobQuery(window.location.search);
+        setSearch(query.search);
+        setFilters(query.filters);
+      }
       if (route.page !== "jobDetail") {
         setSelectedJob(null);
         setPageState(route.page);
@@ -504,49 +553,60 @@ export default function App() {
   }, [jobs, jobsLoading]);
 
   useEffect(() => {
+    let active = true;
     async function loadAdminData() {
       if (!isAdmin) {
         setAdminUsers([]);
         return;
       }
       setAdminLoading(true);
+      setAdminUsersFailed(false);
       try {
         const users = await fetchUsersForAdmin();
-        setAdminUsers(users);
+        if (active) setAdminUsers(users);
       } catch (err) {
+        if (active) setAdminUsersFailed(true);
         console.warn("Could not load admin users:", err);
       } finally {
-        setAdminLoading(false);
+        if (active) setAdminLoading(false);
       }
     }
     loadAdminData();
-  }, [isAdmin]);
+    return () => { active = false; };
+  }, [isAdmin, sessionId]);
 
   useEffect(() => {
+    let active = true;
     async function loadApplications() {
-      if (!user?.id && !user?.email) {
-        setApplications([]);
-        return;
-      }
+      setApplications([]);
+      setApplicationState({ owner: sessionId, status: "loading" });
+      if (!sessionId || sessionId !== user?.id) return;
       try {
-        if (isAdmin) {
-          const rows = await fetchApplicationsForAdmin();
-          setApplications(rows);
-          return;
-        }
-        const rows = await fetchApplicationsForUser(user?.id, user?.email);
+        const rows = isAdmin
+          ? await fetchApplicationsForAdmin()
+          : await fetchApplicationsForUser(user.id, user.email);
+        if (!active) return;
         setApplications(rows);
+        setApplicationState({ owner: sessionId, status: "ready" });
       } catch (err) {
+        if (!active) return;
         console.warn("Could not load applications:", err);
-        setApplications([]);
+        setApplicationState({ owner: sessionId, status: "error" });
       }
     }
     loadApplications();
-  }, [user?.id, user?.email, isAdmin]);
+    return () => { active = false; };
+  }, [sessionId, user?.id, user?.email, isAdmin]);
 
   const showToast = (msg) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToast({ message: msg, visible: true });
-    setTimeout(() => setToast(t => ({ ...t, visible: false })), 3000);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(t => ({ ...t, visible: false }));
+      toastTimerRef.current = null;
+    }, 3000);
   };
 
   const handleCategorySelect = (category) => {
@@ -557,7 +617,8 @@ export default function App() {
   const openJobDetail = (job, originPage = page) => {
     if (!job) return;
     const returnPage = originPage === "jobDetail" ? jobDetailReturnPage : originPage || "jobs";
-    window.history.pushState({ page: "jobDetail", jobId: job.id, returnPage }, "", buildJobPath(job));
+    const dashboardTab = returnPage === "dashboard" ? window.history.state?.dashboardTab : undefined;
+    window.history.pushState({ page: "jobDetail", jobId: job.id, returnPage, dashboardTab }, "", buildJobPath(job));
     setSelectedJob(job);
     setJobDetailReturnPage(returnPage);
     setPageState("jobDetail");
@@ -565,7 +626,7 @@ export default function App() {
   };
 
   const closeJobDetailPage = () => {
-    navigateToPage(jobDetailReturnPage || "jobs");
+    navigateToPage(jobDetailReturnPage || "jobs", { dashboardTab: window.history.state?.dashboardTab });
   };
 
   const handleNewsletterSubscribe = async () => {
@@ -611,12 +672,13 @@ export default function App() {
   };
 
   const handleSave = (jobId) => {
-    const nextSaved = savedJobs.includes(jobId)
-      ? savedJobs.filter((id) => id !== jobId)
+    if (!sessionId || sessionId !== user?.id) return;
+    const isSaving = !savedJobs.some(id => String(id) === String(jobId));
+    const nextSaved = !isSaving
+      ? savedJobs.filter((id) => String(id) !== String(jobId))
       : [...savedJobs, jobId];
     setSavedJobs(nextSaved);
     if (user) saveSavedJobsForUser(user, nextSaved);
-    const isSaving = !savedJobs.includes(jobId);
     showToast(isSaving ? "✓ Job saved to your dashboard" : "Job removed from saved");
   };
 
@@ -788,6 +850,11 @@ export default function App() {
     setApplications([]);
     setSelectedJob(null);
     setApplyJob(null);
+    setJobs((currentJobs) => {
+      const publicJobs = currentJobs.filter(job => job.status !== "pending" && job.status !== "rejected");
+      saveJobsCache(publicJobs);
+      return publicJobs;
+    });
     navigateToPage("home", { replace: true, preserveScroll: true });
     try {
       await signOut();
@@ -799,28 +866,40 @@ export default function App() {
   };
 
   const handleModerateJob = async (jobId, status) => {
-    setJobs((prev) => {
-      const nextJobs = prev.map((job) => (String(job.id) === String(jobId) ? { ...job, status } : job));
-      saveJobsCache(nextJobs.filter((job) => job.status !== "pending" && job.status !== "rejected"));
-      return nextJobs;
-    });
+    if (!isAdmin) return false;
     try {
       await updateJobStatus(jobId, status);
+      setJobs((prev) => {
+        const nextJobs = prev.map((job) => (String(job.id) === String(jobId)
+          ? { ...job, status }
+          : job));
+        saveJobsCache(nextJobs.filter(job => job.status !== "pending" && job.status !== "rejected"));
+        return nextJobs;
+      });
+      showToast(status === "approved" ? "✓ Job published" : "Job rejected");
+      return true;
     } catch (err) {
       console.warn("Could not update remote job status:", err);
+      showToast(err?.message || "Could not update job status.");
+      return false;
     }
   };
 
   const handleDeleteJob = async (jobId) => {
-    setJobs((prev) => {
-      const nextJobs = prev.filter((job) => String(job.id) !== String(jobId));
-      saveJobsCache(nextJobs.filter((job) => job.status !== "pending" && job.status !== "rejected"));
-      return nextJobs;
-    });
+    if (!isAdmin) return false;
     try {
       await deleteJob(jobId);
+      setJobs((prev) => {
+        const nextJobs = prev.filter((job) => String(job.id) !== String(jobId));
+        saveJobsCache(nextJobs.filter(job => job.status !== "pending" && job.status !== "rejected"));
+        return nextJobs;
+      });
+      showToast("✓ Job deleted");
+      return true;
     } catch (err) {
       console.warn("Could not delete remote job:", err);
+      showToast(err?.message || "Could not delete job.");
+      return false;
     }
   };
 
@@ -853,6 +932,8 @@ export default function App() {
       <JobsPage
         jobsLoading={jobsLoading}
         page="home"
+        savedJobs={savedJobs}
+        handleSave={sessionId && sessionId === user?.id && userRole === "job_seeker" ? handleSave : undefined}
         setPage={navigateToPage}
         search={search}
         setSearch={setSearch}
@@ -876,6 +957,7 @@ export default function App() {
   if (page === "jobs") {
     return (
       <JobsPage
+        totalJobs={visibleJobs.length}
         jobsLoading={jobsLoading}
         page={page}
         setPage={navigateToPage}
@@ -885,7 +967,7 @@ export default function App() {
         setFilters={setFilters}
         filteredJobs={filteredJobs}
         savedJobs={savedJobs}
-        handleSave={handleSave}
+        handleSave={sessionId && sessionId === user?.id && userRole === "job_seeker" ? handleSave : undefined}
         openJobDetail={openJobDetail}
         applyJob={applyJob}
         setApplyJob={setApplyJob}
@@ -903,6 +985,10 @@ export default function App() {
   if (page === "dashboard") {
     return (
       <DashboardPage
+        key={sessionId}
+        sessionId={sessionId}
+        jobsFailed={jobsFailed}
+        applicationStatus={applicationState.owner === sessionId ? applicationState.status : "loading"}
         jobsLoading={jobsLoading}
         page={page}
         setPage={navigateToPage}
@@ -953,13 +1039,16 @@ export default function App() {
 
   if (page === "jobDetail" && !selectedJob) {
     return (
-      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#f8fafc", color: "#475569", fontFamily: "'Source Sans 3', sans-serif" }}>
+      <div className="site-shell board board-loading" role="status">
         Loading job details...
       </div>
     );
   }
 
   if (page === "admin") {
+    if (sessionId === undefined || (sessionId && user?.id !== sessionId)) {
+      return <div className="site-shell board board-loading" role="status">Loading account…</div>;
+    }
     if (!isAdmin) {
       return (
         <LoginPage
@@ -983,6 +1072,11 @@ export default function App() {
     }
     return (
       <AdminPage
+        key={sessionId}
+        jobsStatus={jobsLoading ? "loading" : adminJobsStatus}
+        usersStatus={adminLoading ? "loading" : adminUsersFailed ? "error" : "ready"}
+        applicationsStatus={applicationState.owner === sessionId ? applicationState.status : "loading"}
+        onView={job => openJobDetail(job, "admin")}
         page={page}
         setPage={navigateToPage}
         user={user}
@@ -994,7 +1088,6 @@ export default function App() {
         onApprove={(id) => handleModerateJob(id, "approved")}
         onReject={(id) => handleModerateJob(id, "rejected")}
         onDelete={handleDeleteJob}
-        isLoading={adminLoading}
         onSelectCategory={handleCategorySelect}
       />
     );

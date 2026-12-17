@@ -1,8 +1,8 @@
+import PageContainer from "../components/layout/PageContainer";
 import { useEffect, useRef, useState } from "react";
 import { Logo } from "../components/ui";
 import BoardIcon from "../components/ui/BoardIcon";
 import { requestPasswordReset, updatePassword } from "../services/authService";
-import "../styles/board.css";
 import "../styles/auth.css";
 
 const screens = {
@@ -111,7 +111,7 @@ export default function LoginPage({
 
   return (
     <div className="site-shell board auth-page">
-      <main className="auth-main">
+      <PageContainer className="auth-main">
         <Logo onClick={() => setPage("home")} />
         <header>
           <h1>{heading}</h1>
@@ -206,7 +206,7 @@ export default function LoginPage({
         <button className="auth-browse" onClick={() => setPage("home")}>
           <BoardIcon name="arrow-left" size={15} /> Continue browsing jobs
         </button>
-      </main>
+      </PageContainer>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import "../styles/board.css";
+import PageContainer from "../components/layout/PageContainer";
 import "../styles/job-detail.css";
 import BoardFooter from "../components/layout/BoardFooter";
 import { Toast } from "../components/ui";
@@ -37,12 +37,12 @@ export default function JobDetailPage({
         canPostJobs={canPostJobs}
         onSelectCategory={onSelectCategory}
       />
-      <main className="board-width">
+      <PageContainer>
         <JobDetail
           key={job.id}
           job={job}
           onBack={onBack}
-          backLabel={returnPage === "dashboard" ? "Back to dashboard" : "Back to jobs"}
+          backLabel={returnPage === "admin" ? "Back to admin" : returnPage === "dashboard" ? "Back to dashboard" : "Back to jobs"}
           onApply={setApplyJob}
         />
         <section className="role-alerts">
@@ -62,7 +62,7 @@ export default function JobDetailPage({
             </form>
           )}
         </section>
-      </main>
+      </PageContainer>
       <BoardFooter setPage={setPage} />
 
       {applyJob && <EmailModal job={applyJob} onClose={() => setApplyJob(null)} onSubmit={handleApplySubmit} />}

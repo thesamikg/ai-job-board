@@ -1,12 +1,12 @@
 export default function Toast({ message, visible }) {
   return (
-    <div style={{
-      position: "fixed", bottom: 24, right: 24, zIndex: 2000,
-      background: "#ffffff", border: "1px solid rgba(124,58,237,0.4)",
-      borderRadius: 12, padding: "12px 20px", color: "#1e293b", fontSize: 13, fontWeight: 600,
-      boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
-      transform: visible ? "translateY(0)" : "translateY(80px)",
-      opacity: visible ? 1 : 0, transition: "all 0.3s cubic-bezier(0.34,1.56,0.64,1)"
-    }}>{message}</div>
+    <div role="status" style={{
+      position: "fixed", bottom: 16, right: 16, zIndex: 2000,
+      maxWidth: "calc(100% - 32px)", overflowWrap: "anywhere", pointerEvents: "none",
+      background: "white", border: "1px solid var(--line, #e4e4e7)",
+      borderRadius: "var(--radius, 8px)", padding: "12px 16px",
+      color: "var(--ink, #18181b)", fontSize: 13, fontWeight: 500,
+      opacity: visible ? 1 : 0, transition: "opacity 150ms"
+    }}>{visible ? message : null}</div>
   );
 }

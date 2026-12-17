@@ -1,4 +1,4 @@
-.role { padding: 22px 0 40px; overflow-wrap: anywhere; }
+.role { padding-bottom: var(--section); overflow-wrap: anywhere; }
 .role-back, .role-apply, .role-overview dt {
   display: inline-flex;
   align-items: center;
@@ -19,10 +19,10 @@
   grid-template-areas: "logo title apply" "tags tags tags" "facts facts facts";
   align-items: center;
   gap: 16px;
-  padding: 20px 0 26px;
+  padding: 16px 0 var(--section);
   border-bottom: 1px solid var(--line);
 }
-.role-header .row-logo { grid-area: logo; width: 56px; height: 56px; border-radius: 12px; }
+.role-header .row-logo { grid-area: logo; width: 56px; height: 56px; border-radius: 8px; }
 .role-title { grid-area: title; }
 .role-page h1, .role-page h2, .role-page h3 {
   margin: 0;
@@ -45,14 +45,14 @@
   grid-template-columns: minmax(0, 68fr) minmax(275px, 32fr);
   grid-template-areas: "description overview";
   align-items: start;
-  gap: 40px;
-  margin-top: 30px;
+  gap: var(--section);
+  margin-top: var(--section);
 }
 .role-overview {
   grid-area: overview;
-  padding: 20px;
+  padding: var(--space);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 @media (min-width: 801px) and (min-height: 650px) {
   .role-overview { position: sticky; top: 84px; }
@@ -71,7 +71,7 @@
 .role-description .role-tags { margin-bottom: 24px; }
 .role-alerts {
   border-top: 1px solid var(--line);
-  padding: 26px 0;
+  padding: var(--section) 0 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -85,7 +85,7 @@
   flex: 1;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 8px;
   font-size: 15px;
 }
 .role-page input[type=email]:focus {
@@ -93,14 +93,13 @@
   box-shadow: 0 0 0 3px rgb(24 24 27 / 8%) !important;
 }
 @media (max-width: 800px) {
-  .role-columns { grid-template-columns: minmax(0, 1fr); grid-template-areas: "overview" "description"; gap: 24px; margin-top: 20px; }
+  .role-columns { grid-template-columns: minmax(0, 1fr); grid-template-areas: "overview" "description"; gap: var(--section); }
   .role-overview { padding: 16px; }
   .role-overview dl { gap: 10px; margin-top: 14px; }
   .role-alerts { display: grid; grid-template-columns: minmax(0, 1fr); }
   .role-alerts input[type=email] { font-size: 16px; width: 100%; }
 }
 @media (max-width: 640px) {
-  .role { padding-top: 12px; }
   .role-header {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas: "logo title" "tags tags" "facts facts" "apply apply";
@@ -122,7 +121,7 @@
 .role-page .application-decoration { display: none; }
 .role-page [role=dialog] {
   border: 1px solid var(--line) !important;
-  border-radius: 12px !important;
+  border-radius: 8px !important;
   box-shadow: none !important;
   padding: 24px !important;
   max-height: 90dvh;

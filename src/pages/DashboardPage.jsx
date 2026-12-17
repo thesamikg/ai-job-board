@@ -1,3 +1,7 @@
+import PageContainer from "../components/layout/PageContainer";
+import BoardFooter from "../components/layout/BoardFooter";
+import { Metrics } from "../components/layout/Workspace";
+import CandidateDashboard from "./CandidateDashboard";
 import { JobCard, EmailModal } from "../components/job";
 import Navbar from "../components/layout/Navbar";
 import { Toast } from "../components/ui";
@@ -5,115 +9,58 @@ import { Toast } from "../components/ui";
 export default function DashboardPage({
   jobsLoading, page, setPage, jobs = [], savedJobs, handleSave, openJobDetail,
   applyJob, setApplyJob, handleApplySubmit, toast, user, userRole = "job_seeker", applications = [], onSignOut, isAdmin, canPostJobs,
-  onSelectCategory
+  onSelectCategory, sessionId, jobsFailed, applicationStatus
 }) {
-  const bg = { background: "linear-gradient(180deg, #eef5ff 0%, #f8fafc 260px, #f8fafc 100%)", minHeight: "100vh", fontFamily: "'Source Sans 3', sans-serif", color: "#475569" };
-  const isEmployerLike = userRole === "employer";
+  if (!sessionId || user?.id !== sessionId || userRole !== "employer") {
+    return (
+      <CandidateDashboard
+        navigation={{ page, setPage, user: sessionId && user?.id === sessionId ? user : null, onSignOut,
+          isAdmin: Boolean(sessionId && user?.id === sessionId && isAdmin), canPostJobs, onSelectCategory }}
+        sessionId={sessionId} jobs={jobs} savedJobs={savedJobs} applications={applications}
+        jobsLoading={jobsLoading} jobsFailed={jobsFailed} applicationStatus={applicationStatus}
+        handleSave={handleSave} openJobDetail={openJobDetail} toast={toast}
+      />
+    );
+  }
   const postedJobs = (jobs || []).filter((job) => {
     const owner = String(job?.posted_by || "");
     return owner && (owner === String(user?.id || "") || owner.toLowerCase() === String(user?.email || "").toLowerCase());
   });
-  const activeJobs = postedJobs.filter((job) => job.status === "published");
-  const inactiveJobs = postedJobs.filter((job) => job.status !== "published");
-  const seekerApplications = (applications || []).filter((item) => {
-    const userId = String(user?.id || "");
-    const appId = String(item?.applicant_id || "");
-    const email = String(item?.applicant_email || "").toLowerCase();
-    const userEmail = String(user?.email || "").toLowerCase();
-    return (userId && appId === userId) || (email && userEmail && email === userEmail);
-  });
-  const appliedJobs = seekerApplications
-    .map((app) => (jobs || []).find((job) => String(job.id) === String(app.job_id)))
-    .filter(Boolean);
-
+  const isActiveJob = (job) => {
+    if (!["published", "approved"].includes(job.status)) return false;
+    if (!job.expiresAt) return true;
+    const expiresAt = new Date(job.expiresAt);
+    return !Number.isNaN(expiresAt.getTime()) && expiresAt > new Date();
+  };
+  const activeJobs = postedJobs.filter(isActiveJob);
+  const inactiveJobs = postedJobs.filter((job) => !isActiveJob(job));
   return (
-    <div style={bg}>
-      <Navbar page={page} setPage={setPage} user={user} onSignOut={onSignOut} isAdmin={isAdmin} canPostJobs={canPostJobs} onSelectCategory={onSelectCategory} />
-      <div className="page-content" style={{ maxWidth: 900, margin: "0 auto", padding: "108px 24px 70px" }}>
-        <div style={{ fontSize: 12, color: "#2563eb", fontWeight: 800, letterSpacing: 1.1, textTransform: "uppercase", marginBottom: 8 }}>
-          {isEmployerLike ? "Employer workspace" : "Candidate workspace"}
-        </div>
-        <h1 style={{ fontFamily: "'Merriweather', serif", fontSize: "clamp(30px, 4vw, 42px)", fontWeight: 800, color: "#0f172a", marginBottom: 8 }}>Dashboard</h1>
-        <p style={{ fontSize: 14, color: "#64748b", marginBottom: 40 }}>
-          {isEmployerLike ? "Manage your posted jobs and listing status" : "Track your applications and saved jobs"}
-        </p>
-        <div className="dashboard-stats" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 16, marginBottom: 40 }}>
-          {(isEmployerLike
-            ? [["📝", postedJobs.length, "Posted Jobs"], ["✅", activeJobs.length, "Active Jobs"], ["⏸", inactiveJobs.length, "Inactive Jobs"]]
-            : [["📧", seekerApplications.length, "Applied Jobs"], ["📌", savedJobs.length, "Saved Jobs"], ["🔎", "Browse", "Browse Jobs"]]
-          ).map(([icon, val, label]) => (
-            <div key={label} style={{ background: "#ffffff", border: "1px solid rgba(148,163,184,0.22)", borderRadius: 18, padding: "22px 24px", boxShadow: "0 14px 34px rgba(15,23,42,0.07)" }}>
-              <div style={{ width: 40, height: 40, borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, marginBottom: 12, background: "rgba(37,99,235,0.08)", border: "1px solid rgba(37,99,235,0.12)" }}>{icon}</div>
-              <div style={{ fontFamily: "'Merriweather', serif", fontSize: 24, fontWeight: 800, color: "#0f172a", marginBottom: 4 }}>{val}</div>
-              <div style={{ fontSize: 12, color: "#64748b", fontWeight: 700 }}>{label}</div>
+    <div className="site-shell board employer">
+      <Navbar {...{ page, setPage, user, onSignOut, isAdmin, canPostJobs, onSelectCategory }} />
+      <PageContainer>
+        <header className="board-heading">
+          <h1>Dashboard</h1>
+          <p>Manage your posted jobs and listing status.</p>
+        </header>
+        <Metrics items={[
+          { icon: "briefcase-business", label: "Posted jobs", count: postedJobs.length },
+          { icon: "circle-check", label: "Active jobs", count: activeJobs.length },
+          { icon: "clock", label: "Inactive jobs", count: inactiveJobs.length },
+        ]} />
+        <h2>Posted jobs</h2>
+        {jobsLoading ? <p role="status">Loading jobs…</p> : jobsFailed ? <p role="alert">Could not load jobs.</p> :
+          postedJobs.length ? (
+            <div className="board-list">
+              {postedJobs.map(job => <JobCard row key={job.id} job={job} onClick={item => openJobDetail(item, "dashboard")} />)}
             </div>
-          ))}
-        </div>
-        {isEmployerLike ? (
-          <>
-            <h3 style={{ fontFamily: "'Merriweather', serif", fontSize: 16, fontWeight: 700, color: "#1e293b", marginBottom: 16 }}>Posted Jobs</h3>
-            {jobsLoading ? (
-              <div style={{ padding: 24, color: "#64748b", fontSize: 14 }}>Loading jobs…</div>
-            ) : postedJobs.length === 0 ? (
-              <div style={{ background: "#ffffff", border: "1px solid rgba(148,163,184,0.22)", borderRadius: 18, padding: "34px 24px", textAlign: "center", boxShadow: "0 14px 34px rgba(15,23,42,0.07)" }}>
-                <div style={{ fontSize: 14, color: "#64748b" }}>No jobs posted yet.</div>
-                <button onClick={() => setPage("addJob")} style={{ marginTop: 14, padding: "10px 20px", background: "#2563eb", border: "1px solid #1d4ed8", borderRadius: 8, color: "#ffffff", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>Post a Job</button>
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                {postedJobs.map((job) => (
-                  <JobCard key={job.id} job={job} onClick={(j) => openJobDetail(j, "dashboard")} onApply={(j) => setApplyJob(j)} />
-                ))}
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <h3 style={{ fontFamily: "'Merriweather', serif", fontSize: 16, fontWeight: 700, color: "#1e293b", marginBottom: 16 }}>Applied Jobs</h3>
-            {jobsLoading ? (
-              <div style={{ padding: 24, color: "#64748b", fontSize: 14 }}>Loading jobs…</div>
-            ) : appliedJobs.length === 0 ? (
-              <div style={{ background: "#ffffff", border: "1px solid rgba(148,163,184,0.22)", borderRadius: 18, padding: "34px 24px", textAlign: "center", marginBottom: 24, boxShadow: "0 14px 34px rgba(15,23,42,0.07)" }}>
-                <div style={{ fontSize: 14, color: "#64748b" }}>No applications yet.</div>
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 24 }}>
-                {appliedJobs.map((job) => (
-                  <JobCard key={`applied-${job.id}`} job={job} onClick={(j) => openJobDetail(j, "dashboard")} onApply={(j) => setApplyJob(j)} />
-                ))}
-              </div>
-            )}
-
-            <h3 style={{ fontFamily: "'Merriweather', serif", fontSize: 16, fontWeight: 700, color: "#1e293b", marginBottom: 16 }}>Saved Jobs</h3>
-            {jobsLoading ? (
-              <div style={{ padding: 24, color: "#64748b", fontSize: 14 }}>Loading jobs…</div>
-            ) : savedJobs.length === 0 ? (
-              <div style={{ background: "#ffffff", border: "1px solid rgba(148,163,184,0.22)", borderRadius: 18, padding: "48px 24px", textAlign: "center", boxShadow: "0 14px 34px rgba(15,23,42,0.07)" }}>
-                <div style={{ fontSize: 36, marginBottom: 12 }}>☆</div>
-                <div style={{ fontSize: 14, color: "#64748b" }}>No saved jobs yet. Browse jobs and save the ones you like.</div>
-                <button onClick={() => setPage("jobs")} style={{ marginTop: 16, padding: "10px 20px", background: "#2563eb", border: "1px solid #1d4ed8", borderRadius: 8, color: "#ffffff", cursor: "pointer", fontSize: 13, fontWeight: 700 }}>Browse Jobs</button>
-              </div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                {jobs.filter(j => savedJobs.includes(j.id)).map(job => (
-                  <JobCard key={job.id} job={job} onClick={j => openJobDetail(j, "dashboard")} onApply={j => setApplyJob(j)} />
-                ))}
-              </div>
-            )}
-
-            <h3 style={{ fontFamily: "'Merriweather', serif", fontSize: 16, fontWeight: 700, color: "#1e293b", margin: "32px 0 16px" }}>Browse Jobs</h3>
-            {jobsLoading ? (
-              <div style={{ padding: 24, color: "#64748b", fontSize: 14 }}>Loading jobs…</div>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                {(jobs || []).slice(0, 5).map(job => (
-                  <JobCard key={job.id} job={job} onClick={j => openJobDetail(j, "dashboard")} onApply={j => setApplyJob(j)} />
-                ))}
-              </div>
-            )}
-          </>
-        )}
-      </div>
+          ) : (
+            <div className="board-empty">
+              <p>No jobs posted yet.</p>
+              <button className="board-primary" onClick={() => setPage("addJob")}>Post a Job</button>
+            </div>
+          )}
+      </PageContainer>
+      <BoardFooter setPage={setPage} />
       {applyJob && <EmailModal job={applyJob} onClose={() => setApplyJob(null)} onSubmit={handleApplySubmit} />}
       <Toast message={toast.message} visible={toast.visible} />
     </div>

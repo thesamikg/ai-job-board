@@ -1,0 +1,113 @@
+.admin main { font-size: 14px; }
+.admin-tools, .admin-tools label, .moderation-actions, .admin-feedback, .admin dialog > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.admin-tools { margin-bottom: var(--space); color: var(--muted); font-size: 13px; }
+.admin-tools label, .admin-tools select {
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0 12px;
+  color: var(--ink);
+  background: white;
+}
+.admin-tools label { flex: 1; min-width: 0; max-width: 420px; }
+.admin-tools svg { flex: none; color: var(--muted); }
+.admin-tools input { width: 100%; min-width: 0; border: 0; outline: none; }
+.admin-tools label:focus-within { outline: 2px solid var(--ink); }
+.admin .admin-tools :is(input,select):focus { box-shadow: none !important; border-color: var(--ink) !important; }
+.admin-tools span { margin-left: auto; }
+.moderation-list { list-style: none; }
+.moderation-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space);
+  padding: var(--space);
+}
+.moderation-list li + li, .admin-table tbody tr { border-top: 1px solid var(--line); }
+.moderation-list li:hover, .admin-table tbody tr:hover { background: #fafafa; }
+.moderation-list h2, .admin dialog h2 {
+  font: 600 15px/1.4 Geist, system-ui, sans-serif;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.moderation-list p, .admin dialog p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.moderation-list p:last-child { font-size: 12px; }
+.moderation-actions { gap: 8px; flex-wrap: wrap; }
+.admin :is(.moderation-actions,dialog,.admin-state,.admin-feedback) button, .admin .admin-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: var(--radius);
+  height: 34px;
+  padding: 0 10px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.admin .moderation-actions .admin-view { border: none; background: transparent; padding: 0 4px; }
+.admin .admin-view:hover { text-decoration: underline; }
+.admin .moderation-actions .board-primary { color: white; background: var(--ink); border-color: var(--ink); }
+.admin .moderation-actions .board-primary:hover { background: #343438; }
+.admin :is(.moderation-actions,dialog) .admin-delete { color: #b42318; border-color: #f2ceca; }
+.admin .admin-delete:hover { background: #fff5f4; }
+.admin button:disabled { cursor: wait; opacity: .56; }
+.admin .admin-more { display: flex; margin: var(--space) auto 0; }
+.admin-state { padding: 32px 0; text-align: center; color: var(--muted); }
+.admin dialog {
+  margin: auto;
+  width: min(400px, calc(100% - 32px));
+  padding: var(--section);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+}
+.admin dialog::backdrop { background: rgb(24 24 27 / 36%); }
+.admin dialog > div { justify-content: end; margin-top: var(--section); }
+.admin-feedback {
+  position: fixed;
+  right: var(--gutter);
+  bottom: var(--space);
+  max-width: calc(100% - 2 * var(--gutter));
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: white;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.admin .admin-feedback button { border: none; }
+.admin [role=alert] { color: #b42318; }
+.admin-table { border-collapse: collapse; width: 100%; table-layout: fixed; text-align: left; font-size: 13px; }
+.admin-table th, .admin-table td { padding: 12px var(--space); overflow-wrap: anywhere; }
+.admin-table th { background: #fafafa; color: #52525b; font-weight: 550; }
+@media (max-width: 900px) {
+  .moderation-list li { grid-template-columns: 1fr auto; gap: 12px; align-items: start; }
+  .moderation-actions { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) {
+  .admin-tools { flex-wrap: wrap; gap: 8px; }
+  .admin-tools label { flex-basis: 100%; max-width: none; }
+  .admin-tools input { font-size: 16px; }
+  .admin-table :is(tbody,tr) { display: block; }
+  .admin-table thead { position: absolute; clip-path: inset(50%); }
+  .admin-table tbody tr:first-child { border-top: none; }
+  .admin-table tr { padding: 12px; }
+  .admin-table td { display: grid; grid-template-columns: 100px 1fr; gap: 8px; padding: 4px 0; }
+  .admin-table td::before { content: attr(data-label); color: var(--muted); }
+  .moderation-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .admin .moderation-actions button { height: 38px; }
+}
