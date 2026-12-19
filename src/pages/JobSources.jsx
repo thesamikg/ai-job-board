@@ -75,7 +75,10 @@ export default function JobSources() {
         if (!live) return;
         setData(result);
         if (result.running || Date.now() < watch) timer = setTimeout(refresh, 5000);
-        else if (watch) {
+        else if (!watch) {
+          const next = Math.min(Date.parse(result.resetsAt), Date.parse(result.nextSync) + 15000);
+          if (Number.isFinite(next)) timer = setTimeout(refresh, Math.max(5000, next - Date.now() + 1000));
+        } else {
           setWatch(0);
           setNotice("Check recent syncs for results.");
         }
@@ -98,10 +101,17 @@ export default function JobSources() {
     setError("");
     setNotice("");
     try {
-      await request({ action, key: source?.key, source: action === "save" ? source : undefined });
+      await request(
+        action === "limit"
+          ? { action, dailyLimit: source }
+          : { action, key: source?.key, source: action === "save" ? source : undefined },
+      );
       if (action === "sync") {
         setWatch(Date.now() + 15000);
         setNotice("Sync queued. Results will refresh here.");
+      } else if (action === "limit") {
+        setData((current) => ({ ...current, dailyLimit: source }));
+        setNotice("Daily import limit saved.");
       } else {
         setDraft(null);
         setNotice(action === "save" ? "Source saved." : "Source removed.");
@@ -113,6 +123,7 @@ export default function JobSources() {
       setBusy(false);
     }
   }
+  const remaining = data && Math.max(0, data.dailyLimit - data.imported);
   const sources = data?.sources || [];
   const active = sources.filter((s) => s.enabled).length;
   const running = busy || data?.running;
@@ -140,11 +151,56 @@ export default function JobSources() {
         <Metrics
           items={[
             { label: "Active sources", count: active, icon: "circle-check" },
-            { label: "Imported today (UTC)", count: data.imported, icon: "file-text" },
+            { label: "Today's imports", count: data.imported + " / " + data.dailyLimit, icon: "file-text" },
             { label: "Pending review", count: data.pending, icon: "clock" },
             { label: "Last successful sync", count: date(last), icon: "calendar-days" },
           ]}
         />
+      )}
+      {data && (
+        <div className="daily-imports">
+          <div>
+            <strong>
+              {remaining} remaining{remaining === 0 && " · Daily limit reached"}
+            </strong>
+            <p>
+              Resets at midnight IST · Next scheduled sync{" "}
+              {new Date(data.nextSync).toLocaleString("en-IN", {
+                timeZone: "Asia/Kolkata",
+                day: "numeric",
+                month: "short",
+                hour: "numeric",
+                minute: "2-digit",
+              })}{" "}
+              IST
+            </p>
+          </div>
+          <form
+            className="moderation-actions"
+            onSubmit={(event) => {
+              event.preventDefault();
+              act("limit", event.currentTarget.elements.dailyLimit.valueAsNumber);
+            }}
+          >
+            <label>
+              Daily limit{" "}
+              <input
+                key={data.dailyLimit}
+                name="dailyLimit"
+                type="number"
+                required
+                min="0"
+                max="2147483647"
+                step="1"
+                defaultValue={data.dailyLimit}
+                disabled={busy}
+              />
+            </label>
+            <button disabled={busy} className="board-primary">
+              Save limit
+            </button>
+          </form>
+        </div>
       )}
       <div className="moderation-actions">
         <button
@@ -225,7 +281,7 @@ export default function JobSources() {
       {error ? (
         <p role="alert">{error}</p>
       ) : (
-        <p role="status">{busy ? "Checking source…" : !data ? "Loading sources…" : notice}</p>
+        <p role="status">{busy ? "Working…" : !data ? "Loading sources…" : notice}</p>
       )}
       {data &&
         (!sources.length ? (
