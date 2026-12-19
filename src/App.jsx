@@ -387,10 +387,13 @@ export default function App() {
     }
   };
 
-  const loadingAdminQueue = isAdmin && page === "admin";
+  const inAdminModeration = isAdmin && (
+    page === "admin" || (page === "jobDetail" && jobDetailReturnPage === "admin" && Boolean(selectedJob))
+  );
   useEffect(() => {
-    // A slower public/cache request must never overwrite a moderation result.
-    if (loadingAdminQueue) return;
+    // Keep the loaded moderation rows when View job opens an unpublished listing.
+    // The public cache cannot resolve those routes. Resume loading on exit.
+    if (inAdminModeration) return;
     let active = true;
     async function loadJobs() {
       setJobsFailed(false);
@@ -425,7 +428,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [user, loadingAdminQueue]);
+  }, [user, inAdminModeration]);
 
   useEffect(() => {
     let active = true;
@@ -519,13 +522,11 @@ export default function App() {
         setRecovering(true);
       }
       if (session?.user) {
+        // SIGNED_IN can repeat on tab focus. Only explicit sign-in flows navigate.
         // Profile queries must run outside Supabase's auth notification lock.
         setTimeout(async () => {
           if (!active) return;
           await applySessionUser(session.user);
-          if (active && event === "SIGNED_IN") {
-            navigateToPage("dashboard", { replace: true, preserveScroll: true });
-          }
         }, 0);
       } else {
         setRecovering(false);
