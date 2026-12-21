@@ -387,7 +387,13 @@ export default function App() {
     }
   };
 
+  // Keep the pending job available while previewing it from the queue.
+  const loadingAdminQueue = isAdmin && (
+    page === "admin" || (page === "jobDetail" && jobDetailReturnPage === "admin" && Boolean(selectedJob))
+  );
   useEffect(() => {
+    // The admin loader owns the full queue. A public refresh would overwrite it.
+    if (loadingAdminQueue) return;
     let active = true;
     async function loadJobs() {
       setJobsFailed(false);
@@ -422,7 +428,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, loadingAdminQueue]);
 
   useEffect(() => {
     let active = true;
@@ -438,6 +444,8 @@ export default function App() {
       } catch (err) {
         if (active) setAdminJobsStatus("error");
         if (active) console.warn("Could not load full admin jobs:", err);
+      } finally {
+        if (active) setJobsLoading(false);
       }
     }
     loadAdminJobs();

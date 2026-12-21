@@ -31,22 +31,31 @@ const req = (token) =>
     method: "POST",
     headers: { authorization: "Bearer " + token },
   });
-test("classify specialist roles without company boilerplate or invented facts", () => {
+test("all public roles enter review, even with legacy exclusions or no keywords", () => {
+  const legacy = { ...source, minimumRelevanceScore: 100, excludeKeywords: ["finance", "sales", "recruiter"] };
   for (const title of [
-    "AI marketing manager",
-    "Finance AI Engineer",
-    "Software Engineer",
+    "Senior Sensor Engineer — Productization",
+    "Software Engineer — Data Infrastructure & Tooling",
+    "Warehouse Manager Fleet Deployment",
+    "Support Delivery Lead, Japan",
+    "Technical Threat Investigator (Violent Activities)",
+    "Finance Systems Integration Engineer",
     "AI Recruiter",
-    "HR manager",
     "AI sales engineer",
     "Legal counsel",
-    "AI executive assistant",
-  ])
-    assert.equal(
-      evaluateRelevance({ title, description: "We are an AI company." }, source).accepted,
-      false,
-      title,
-    );
+  ]) {
+    const posting = mapGreenhouseJob({ ...job, title, content: "Join our team." }, legacy);
+    const { job: row } = normalizeCandidate(posting, legacy, new Date().toISOString());
+    assert.equal(row.status, "pending_review", title);
+    assert.equal(row.title, title);
+    if (title === "Legal counsel") {
+      assert.equal(row.relevance_score, 0);
+      assert.equal(row.category, "Other");
+    }
+  }
+});
+
+test("specialist keywords still contribute to scoring without inventing facts", () => {
   for (const title of [
     "LLM Engineer",
     "Robotics Engineer",
@@ -59,10 +68,10 @@ test("classify specialist roles without company boilerplate or invented facts", 
     "Deep Learning Scientist",
     "Computer Vision Engineer",
   ])
-    assert.ok(evaluateRelevance({ title }, source).accepted, title);
+    assert.ok(evaluateRelevance({ title }, source).score > 0, title);
   assert.ok(
     evaluateRelevance({ title: "Software Engineer", description: "Build machine learning pipelines" }, source)
-      .accepted,
+      .score > 0,
   );
   const row = normalizeCandidate(mapGreenhouseJob(job, source), source, new Date().toISOString()).job;
   for (const key of [
@@ -212,7 +221,9 @@ test("a failed source records failure without expiry and the next source still c
     },
   };
   t.mock.method(globalThis, "fetch", async (url) =>
-    url.includes("broken") ? new Response(null, { status: 404 }) : Response.json(payload),
+    url.includes("broken")
+      ? new Response(null, { status: 404 })
+      : Response.json({ ...payload, jobs: [{ ...job, title: "Finance Manager", content: "Manage budgets." }] }),
   );
   const result = await runJobSync({ db, logger: {} });
   assert.equal(result.failedSources, 1);
@@ -220,7 +231,9 @@ test("a failed source records failure without expiry and the next source still c
   assert.equal(writes.length, 1);
   assert.equal(writes[0].name, "apply_job_snapshot");
   assert.deepEqual(writes[0].args.p_seen, ["4"]);
+  assert.equal(writes[0].args.p_jobs[0].title, "Finance Manager");
   assert.equal(writes[0].args.p_jobs[0].status, "pending_review");
+  assert.ok(!writes[0].args.p_jobs[0].defer_import);
   assert.ok(logs.some((log) => log.status === "failed" && log.error_message.includes("404")));
 });
 

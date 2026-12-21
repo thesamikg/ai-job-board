@@ -38,6 +38,7 @@ export const JOB_CATEGORIES = [
   "AI UX",
   "AI Solutions",
   "AI Safety",
+  "Other",
 ];
 
 const LEGACY_CATEGORY_MAP = {
@@ -78,6 +79,7 @@ const CATEGORY_META = {
   "AI UX": { icon: "✨", color: "#ca8a04" },
   "AI Solutions": { icon: "🧩", color: "#2563eb" },
   "AI Safety": { icon: "🛡", color: "#dc2626" },
+  "Other": { icon: "💼", color: "#475569" },
 };
 
 export function normalizeJobCategory(category) {

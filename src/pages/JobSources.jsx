@@ -136,6 +136,7 @@ export default function JobSources() {
   );
   return (
     <div className="source-panel">
+      <p>All departments are included. New jobs from enabled companies need your approval before they go live.</p>
       {data && (
         <Metrics
           items={[

@@ -22,9 +22,7 @@ const source = {
   provider: "greenhouse",
   company: "Robotics Co",
   autoPublish: true,
-  minimumRelevanceScore: 35,
   includeKeywords: ["ai", "robot", "software engineer"],
-  excludeKeywords: ["recruiter"],
 };
 
 test("Greenhouse HTML is decoded into safe readable plaintext", () => {
@@ -37,8 +35,8 @@ test("Greenhouse HTML is decoded into safe readable plaintext", () => {
 test("short AI keyword only matches a complete token", () => {
   const paidMedia = evaluateRelevance({ title: "Paid Media Manager" }, source);
   const aiEngineer = evaluateRelevance({ title: "AI Engineer" }, source);
-  assert.equal(paidMedia.accepted, false);
-  assert.equal(aiEngineer.accepted, true);
+  assert.deepEqual(paidMedia.matchedKeywords, []);
+  assert.deepEqual(aiEngineer.matchedKeywords, ["ai"]);
 });
 
 test("provider adapters retain stable IDs, dates, and annual salary", () => {
@@ -146,6 +144,10 @@ test("duplicate external IDs collapse within a source snapshot", () => {
 });
 
 test("category inference follows the existing job board taxonomy", () => {
+  assert.equal(inferCategory("Senior Sensor Engineer — Productization"), "Robotics Engineering");
+  assert.equal(inferCategory("Software Engineer — Data Infrastructure & Tooling"), "MLOps");
+  assert.equal(inferCategory("AI Support Engineer"), "AI Engineering");
+  assert.equal(inferCategory("Support Delivery Lead"), "Other");
   assert.equal(inferCategory("SLAM and localization engineer"), "SLAM & Navigation");
   assert.equal(inferCategory("LLM research scientist"), "AI Research");
   assert.equal(inferCategory("AI product manager"), "AI Product");

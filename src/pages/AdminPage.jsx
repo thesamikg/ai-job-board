@@ -65,7 +65,7 @@ export default function AdminPage({
 }) {
   const [selected, setSelected] = useState(0);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(statuses.pending_review);
   const [limit, setLimit] = useState(pageSize);
   const [deleting, setDeleting] = useState(null);
   const [pending, setPending] = useState(null);
