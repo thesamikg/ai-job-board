@@ -136,7 +136,7 @@ export default function JobSources() {
   );
   return (
     <div className="source-panel">
-      <p>All departments are included from December 19, 2026 at 2:22 PM IST. New jobs need your approval before they go live.</p>
+      <p>New sources include the previous 48 hours and all future openings across every department. You approve each job before it goes live.</p>
       {data && (
         <Metrics
           items={[

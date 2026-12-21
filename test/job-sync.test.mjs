@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { loadConfig } from "../lib/job-ingestion/config.mjs";
+import { databaseSource, loadConfig } from "../lib/job-ingestion/config.mjs";
 import { fetchSourceJobs, mapGreenhouseJob } from "../lib/job-ingestion/providers.mjs";
 import { normalizeCandidate, evaluateRelevance } from "../lib/job-ingestion/normalize.mjs";
 import { eligiblePostings, runJobSync } from "../lib/job-ingestion/sync.mjs";
@@ -28,6 +28,18 @@ const board = {
   career_url: "https://example.org",
   enabled: true,
 };
+test("each new source starts 48 hours before registration, including delayed first syncs", () => {
+  const added = databaseSource({ ...board, created_at: "2026-12-25T12:00:00+05:30" });
+  const before = { postedAt: "2026-12-23T06:29:59.999Z" };
+  const first = { postedAt: "2026-12-23T06:30:00Z" };
+  const next = { postedAt: "2027-01-05T00:00:00Z" };
+  const postings = [before, first, next];
+  assert.deepEqual(eligiblePostings(postings, null, added.createdAt), [first, next]);
+  assert.deepEqual(eligiblePostings(postings, ["old"], added.createdAt), [first, next]);
+  assert.deepEqual(eligiblePostings(postings, null, "2026-12-17T00:00:00Z"), postings);
+  assert.throws(() => eligiblePostings(postings, null, "invalid"), /creation date/);
+});
+
 const job = {
   id: 4,
   title: "ML Engineer",

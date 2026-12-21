@@ -54,7 +54,52 @@ The registry is seeded **disabled**. Enable only after checking employer authori
 | Agility Robotics | Greenhouse | [agilityrobotics](https://www.agilityrobotics.com/careers) |
 | Waabi (existing Lever example) | Lever | [waabi](https://jobs.lever.co/waabi) |
 
-All ten public feeds returned nonempty responses during the December 17, 2026 dry run. Five requested companies were omitted. [Hugging Face](https://apply.workable.com/huggingface) uses Workable, [Boston Dynamics](https://bostondynamics.com/careers/) links to Workday, and [NVIDIA](https://jobs.nvidia.com/) uses its own hiring portal. [Wayve](https://wayve.ai/careers/) and [Google DeepMind](https://deepmind.google/careers/) returned HTTP 404 at the previously indexed Greenhouse tokens `wayve` and `deepmind`. DeepMind directs applicants to Google Careers.
+The following additional boards were checked on December 21, 2026. Their live settings are in **Admin → Job Sources**. The bundled dry-run examples remain the original ten sources.
+
+| Company | Provider | Verified board identifier |
+| --- | --- | --- |
+| Cohere | Ashby | [cohere](https://jobs.ashbyhq.com/cohere) |
+| ElevenLabs | Ashby | [ElevenLabs](https://jobs.ashbyhq.com/ElevenLabs) |
+| Harvey | Ashby | [harvey](https://jobs.ashbyhq.com/harvey) |
+| Replit | Ashby | [replit](https://jobs.ashbyhq.com/replit) |
+| Sierra | Ashby | [Sierra](https://jobs.ashbyhq.com/Sierra) |
+| Thinking Machines Lab | Ashby | [ThinkingMachines](https://jobs.ashbyhq.com/ThinkingMachines) |
+| Suno | Ashby | [suno](https://jobs.ashbyhq.com/suno) |
+| LangChain | Ashby | [langchain](https://jobs.ashbyhq.com/langchain) |
+| Baseten | Ashby | [baseten](https://jobs.ashbyhq.com/baseten) |
+| Sarvam AI | Ashby | [sarvam](https://jobs.ashbyhq.com/sarvam) |
+| Together AI | Greenhouse | [togetherai](https://job-boards.greenhouse.io/togetherai) |
+| Scale AI | Greenhouse | [scaleai](https://job-boards.greenhouse.io/scaleai) |
+| Glean | Greenhouse | [gleanwork](https://job-boards.greenhouse.io/gleanwork) |
+| Mercor | Ashby | [mercor](https://jobs.ashbyhq.com/mercor) |
+| Cognition | Ashby | [cognition](https://jobs.ashbyhq.com/cognition) |
+| Deepgram | Ashby | [Deepgram](https://jobs.ashbyhq.com/Deepgram) |
+| Synthesia | Ashby | [synthesia](https://jobs.ashbyhq.com/synthesia) |
+| Tenstorrent | Greenhouse | [tenstorrent](https://job-boards.greenhouse.io/tenstorrent) |
+| Modal | Ashby | [modal](https://jobs.ashbyhq.com/modal) |
+| Decagon | Ashby | [decagon](https://jobs.ashbyhq.com/decagon) |
+| Apptronik | Greenhouse | [apptronik](https://apptronik.com/careers/job-listings) |
+| Waymo | Greenhouse | [waymo](https://careers.withwaymo.com/) |
+| Nuro | Greenhouse | [nuro](https://www.nuro.ai/careers) |
+| Path Robotics | Greenhouse | [pathrobotics](https://www.path-robotics.com/careers) |
+| Zoox | Lever | [zoox](https://jobs.lever.co/zoox) |
+| Dexterity | Lever | [dexterity](https://jobs.lever.co/dexterity) |
+| Standard Bots | Ashby | [StandardBots](https://jobs.ashbyhq.com/StandardBots) |
+| Sunday Robotics | Ashby | [sunday](https://jobs.ashbyhq.com/sunday) |
+| Tutor Intelligence | Ashby | [tutor-intelligence](https://jobs.ashbyhq.com/tutor-intelligence) |
+| Sereact | Ashby | [sereact](https://jobs.ashbyhq.com/sereact) |
+| Generalist | Ashby | [generalist](https://jobs.ashbyhq.com/generalist) |
+| Eka Robotics | Ashby | [ekarobotics](https://jobs.ashbyhq.com/ekarobotics) |
+| Bedrock Robotics | Ashby | [bedrock-robotics](https://jobs.ashbyhq.com/bedrock-robotics) |
+| Wayve | Ashby | [wayve](https://jobs.ashbyhq.com/wayve) |
+| Dexmate | Ashby | [dexmate](https://jobs.ashbyhq.com/dexmate) |
+| General Robotics | Ashby | [generalrobotics](https://jobs.ashbyhq.com/generalrobotics) |
+| Calder | Ashby | [calder](https://jobs.ashbyhq.com/calder) |
+| Analog | Ashby | [analog](https://jobs.ashbyhq.com/analog) |
+| Outrider | Greenhouse | [outrider](https://job-boards.greenhouse.io/outrider) |
+| Locus Robotics | Greenhouse | [locusrobotics](https://job-boards.greenhouse.io/locusrobotics) |
+
+The December 17 checks found that [Hugging Face](https://apply.workable.com/huggingface) uses Workable, [Boston Dynamics](https://bostondynamics.com/careers/) links to Workday, and [NVIDIA](https://jobs.nvidia.com/) uses its own hiring portal. [Google DeepMind](https://deepmind.google/careers/) directs applicants to Google Careers. Wayve now has a verified Ashby board.
 
 To add a company, follow its careers link to the public board. Copy the board slug alone. In **Job Sources → Add source**, enter company, provider, identifier, HTTPS careers page and optional HTTPS logo. Save and enable when authorized. The server validates the provider feed before enabling it. Confirm the company identity manually, since a working slug can belong to another company. Synced identifiers stay fixed to preserve history. Disable the old source and add a new board if the company changes provider. Disabling stops refreshes and expiry checks for that source.
 
@@ -68,7 +113,7 @@ No fixed GET allowance was established in these public endpoint guides. Requests
 
 ## Data handling
 
-- The fixed start is December 19, 2026 at 14:22:06 IST, 48 hours before rollout. Later daily and manual syncs can pick up missed postings without a rolling age limit. Older openings stay in the presence check for expiry, but their contents are skipped. Undated listings need a prior board snapshot and a newly observed ID. Dates come from each provider, so republications can carry a new date. Existing moderation and duplicate checks still apply.
+- Each new board starts 48 hours before its registration time (job_sources.created_at). Existing boards retain the original lower bound of December 19, 2026 at 14:22:06 IST. Editing or temporarily disabling a board keeps its original start. Later daily and manual syncs can pick up missed postings without a rolling age limit. Older openings stay in the presence check for expiry, but their contents are skipped. Undated listings need a prior board snapshot and a newly observed ID. Dates come from each provider, so republications can carry a new date. Existing moderation and duplicate checks still apply.
 
 - [config/job-sources.json](config/job-sources.json) contains shared thresholds, keywords and the dry-run examples. Live syncs read enabled rows from Supabase. [normalize.mjs](lib/job-ingestion/normalize.mjs) scores and classifies roles by title, team, department and specific description phrases. All valid public openings from enabled boards qualify for review across every department. Keywords never block a listing. Unclassified jobs use the editable Other category. Descriptions become plain text. Missing pay, dates, work mode and experience stay unknown. Only explicit annual ranges are displayed. Review classification and pay before approval.
 - Every new listing enters pending_review. Matching uses provider and ID, normalized URL, and company/title/location. Identical titles at the same location may collapse distinct requisitions. History counts updated rows as refreshed matches. Delete spam retains suppression keys. Field-level overrides protect administrator edits, including during a concurrent sync. Original posting dates and moderation decisions never refresh automatically. Existing imports without field history retain their editorial copy.
