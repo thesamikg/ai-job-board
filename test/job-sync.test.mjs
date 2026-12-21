@@ -3,11 +3,21 @@ import test from "node:test";
 import { loadConfig } from "../lib/job-ingestion/config.mjs";
 import { fetchSourceJobs, mapGreenhouseJob } from "../lib/job-ingestion/providers.mjs";
 import { normalizeCandidate, evaluateRelevance } from "../lib/job-ingestion/normalize.mjs";
-import { runJobSync } from "../lib/job-ingestion/sync.mjs";
+import { eligiblePostings, runJobSync } from "../lib/job-ingestion/sync.mjs";
 import { manage, sourceFields } from "../lib/job-ingestion/admin.mjs";
 import admin from "../netlify/functions/job-sources.mjs";
 import schedule from "../netlify/functions/sync-jobs.mjs";
 import background from "../netlify/functions/job-sync-background.mjs";
+
+test("the fixed rollout boundary includes later jobs even after missed syncs", () => {
+  const old = { postedAt: "2026-12-19T14:22:05.999+05:30" };
+  const start = { postedAt: "2026-12-19T14:22:06+05:30" };
+  const later = { postedAt: "2027-01-01T00:00:00Z" };
+  const undated = { externalId: "undated", postedAt: null };
+  assert.deepEqual(eligiblePostings([old, start, later, undated]), [start, later]);
+  assert.deepEqual(eligiblePostings([undated], ["undated"]), []);
+  assert.deepEqual(eligiblePostings([undated], ["different"]), [undated]);
+});
 
 const [source] = (await loadConfig()).sources;
 const board = {
@@ -223,14 +233,22 @@ test("a failed source records failure without expiry and the next source still c
   t.mock.method(globalThis, "fetch", async (url) =>
     url.includes("broken")
       ? new Response(null, { status: 404 })
-      : Response.json({ ...payload, jobs: [{ ...job, title: "Finance Manager", content: "Manage budgets." }] }),
+      : Response.json({
+          meta: { total: 2 },
+          jobs: [
+            { ...job, id: 3, first_published: "2026-12-18T00:00:00Z" },
+            { ...job, title: "Finance Manager", content: "Manage budgets.", first_published: "2026-12-20T00:00:00Z" },
+          ],
+        }),
   );
   const result = await runJobSync({ db, logger: {} });
   assert.equal(result.failedSources, 1);
   assert.equal(result.succeededSources, 1);
   assert.equal(writes.length, 1);
   assert.equal(writes[0].name, "apply_job_snapshot");
-  assert.deepEqual(writes[0].args.p_seen, ["4"]);
+  assert.deepEqual(writes[0].args.p_seen, ["3", "4"]);
+  assert.equal(writes[0].args.p_fetched, 2);
+  assert.equal(writes[0].args.p_jobs.length, 1);
   assert.equal(writes[0].args.p_jobs[0].title, "Finance Manager");
   assert.equal(writes[0].args.p_jobs[0].status, "pending_review");
   assert.ok(!writes[0].args.p_jobs[0].defer_import);
