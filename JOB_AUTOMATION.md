@@ -99,6 +99,63 @@ The following additional boards were checked on December 21, 2026. Their live se
 | Outrider | Greenhouse | [outrider](https://job-boards.greenhouse.io/outrider) |
 | Locus Robotics | Greenhouse | [locusrobotics](https://job-boards.greenhouse.io/locusrobotics) |
 
+### Additional 50 sources verified December 21, 2026
+
+The first 25 boards cover AI applications, models and infrastructure. The remaining 25 cover robotics, embodied AI and autonomy. Check **Job Sources → Recent syncs** for the latest 100 source runs.
+
+| Company | Provider | Verified board identifier |
+| --- | --- | --- |
+| OpenRouter | Ashby | [OpenRouter](https://jobs.ashbyhq.com/OpenRouter) |
+| Cartesia | Ashby | [cartesia](https://jobs.ashbyhq.com/cartesia) |
+| OpenArt AI | Ashby | [openart](https://jobs.ashbyhq.com/openart) |
+| Lovable | Ashby | [lovable](https://jobs.ashbyhq.com/lovable) |
+| Granola | Ashby | [granola](https://jobs.ashbyhq.com/granola) |
+| Legora | Ashby | [legora](https://jobs.ashbyhq.com/legora) |
+| Exa | Ashby | [exa](https://jobs.ashbyhq.com/exa) |
+| Factory | Ashby | [factory](https://jobs.ashbyhq.com/factory) |
+| Braintrust | Ashby | [braintrust](https://jobs.ashbyhq.com/braintrust) |
+| Pinecone | Ashby | [pinecone](https://jobs.ashbyhq.com/pinecone) |
+| Pika | Ashby | [pika](https://jobs.ashbyhq.com/pika) |
+| Anyscale | Ashby | [anyscale](https://jobs.ashbyhq.com/anyscale) |
+| Lambda | Ashby | [lambda](https://jobs.ashbyhq.com/lambda) |
+| Crusoe | Ashby | [crusoe](https://jobs.ashbyhq.com/crusoe) |
+| WRITER | Ashby | [writer](https://jobs.ashbyhq.com/writer) |
+| Abridge | Ashby | [abridge](https://jobs.ashbyhq.com/abridge) |
+| Prime Intellect | Ashby | [primeintellect](https://jobs.ashbyhq.com/primeintellect) |
+| SambaNova Systems | Greenhouse | [sambanovasystems](https://sambanova.ai/company/careers/job-openings) |
+| Nebius | Greenhouse | [nebius](https://careers.nebius.com/) |
+| HeyGen | Greenhouse | [heygen](https://job-boards.greenhouse.io/heygen) |
+| CoreWeave | Greenhouse | [coreweave](https://coreweave.com/careers) |
+| Databricks | Greenhouse | [databricks](https://www.databricks.com/company/careers/open-positions) |
+| AssemblyAI | Greenhouse | [assemblyai](https://job-boards.greenhouse.io/assemblyai) |
+| Graphcore | Greenhouse | [graphcore](https://job-boards.greenhouse.io/graphcore) |
+| Snorkel AI | Greenhouse | [snorkelai](https://snorkel.ai/join-us/) |
+| Applied Intuition | Ashby | [applied](https://jobs.ashbyhq.com/applied) |
+| Aurora | Ashby | [aurora-operations-inc](https://jobs.ashbyhq.com/aurora-operations-inc) |
+| Skydio | Ashby | [skydio](https://jobs.ashbyhq.com/skydio) |
+| Venti Technologies | Ashby | [GoVenti](https://jobs.ashbyhq.com/GoVenti) |
+| Torc Robotics | Greenhouse | [torcrobotics](https://job-boards.greenhouse.io/torcrobotics) |
+| May Mobility | Greenhouse | [maymobility](https://job-boards.greenhouse.io/maymobility) |
+| Motional | Greenhouse | [motional](https://motional.com/open-positions) |
+| Gravis Robotics | Lever | [gravisrobotics](https://jobs.lever.co/gravisrobotics) |
+| Maven Robotics | Greenhouse | [mavenrobotics](https://careers.mavenrobotics.ai/) |
+| RobCo | Ashby | [robco](https://jobs.ashbyhq.com/robco) |
+| Dyna Robotics | Ashby | [dyna-robotics](https://jobs.ashbyhq.com/dyna-robotics) |
+| Orchard Robotics | Ashby | [orchard](https://jobs.ashbyhq.com/orchard) |
+| Carbon Robotics | Ashby | [carbon-robotics](https://jobs.ashbyhq.com/carbon-robotics) |
+| Rhoda AI | Ashby | [rhoda-ai](https://jobs.ashbyhq.com/rhoda-ai) |
+| Contoro Robotics | Ashby | [contoro](https://jobs.ashbyhq.com/contoro) |
+| Mecka AI | Ashby | [mecka.ai](https://jobs.ashbyhq.com/mecka.ai) |
+| XDOF | Ashby | [xdof](https://jobs.ashbyhq.com/xdof) |
+| Embo | Ashby | [Embo](https://jobs.ashbyhq.com/Embo) |
+| Infi Robotics | Ashby | [infirobotics](https://jobs.ashbyhq.com/infirobotics) |
+| WorldEngine AI | Ashby | [worldengine](https://jobs.ashbyhq.com/worldengine) |
+| Andromeda Surgical | Ashby | [andromedasurgical](https://jobs.ashbyhq.com/andromedasurgical) |
+| microagi | Ashby | [microagi](https://jobs.ashbyhq.com/microagi) |
+| Somm Robotics | Ashby | [sommrobotics](https://jobs.ashbyhq.com/sommrobotics) |
+| Navflex | Ashby | [navflex](https://jobs.ashbyhq.com/navflex) |
+| ANYbotics | Lever | [anybotics](https://jobs.lever.co/anybotics) |
+
 The December 17 checks found that [Hugging Face](https://apply.workable.com/huggingface) uses Workable, [Boston Dynamics](https://bostondynamics.com/careers/) links to Workday, and [NVIDIA](https://jobs.nvidia.com/) uses its own hiring portal. [Google DeepMind](https://deepmind.google/careers/) directs applicants to Google Careers. Wayve now has a verified Ashby board.
 
 To add a company, follow its careers link to the public board. Copy the board slug alone. In **Job Sources → Add source**, enter company, provider, identifier, HTTPS careers page and optional HTTPS logo. Save and enable when authorized. The server validates the provider feed before enabling it. Confirm the company identity manually, since a working slug can belong to another company. Synced identifiers stay fixed to preserve history. Disable the old source and add a new board if the company changes provider. Disabling stops refreshes and expiry checks for that source.
