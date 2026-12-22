@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { Metrics } from "../components/layout/Workspace";
 import BoardIcon from "../components/ui/BoardIcon";
+import AdminCompanyLogo from "../components/job/AdminCompanyLogo";
 
 const providers = { greenhouse: "Greenhouse", ashby: "Ashby", lever: "Lever" };
 const empty = { company: "", provider: "greenhouse", board_id: "", logo: "", career_url: "", enabled: false };
@@ -246,6 +247,7 @@ export default function JobSources() {
             rows={sources.map((s) => [
               s.key,
               <a href={s.career_url} target="_blank" rel="noreferrer">
+                <AdminCompanyLogo src={s.logo} />
                 {s.company} <BoardIcon name="external-link" size={12} />
               </a>,
               providers[s.provider],

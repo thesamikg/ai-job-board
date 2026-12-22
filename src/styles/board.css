@@ -270,6 +270,7 @@ html:has(.directory-home-main)::-webkit-scrollbar { display: none; }
   overflow: hidden;
   font-weight: 600;
 }
+.row-logo img[src*="/company-logos/"] { box-sizing: border-box; padding: 4px; }
 .row-logo img { width: 100%; height: 100%; object-fit: contain; }
 .row-info { display: grid; gap: 3px; line-height: 1.4; }
 .row-info strong { font-size: 15px; color: var(--ink); font-weight: 600; }

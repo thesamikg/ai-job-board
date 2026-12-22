@@ -10,6 +10,7 @@ import {
   JOB_TYPE_OPTIONS,
 } from "../data/jobs";
 import { getCompanyInitials } from "../utils/jobHelpers";
+import { companyLogoUrl } from "../utils/companyLogos";
 import { extractPlainText, sanitizeRichText } from "../utils/richText";
 
 import BoardIcon from "../components/ui/BoardIcon";
@@ -42,7 +43,7 @@ function validateForm(form) {
 
   if (!title) errors.title = "Please enter a job title.";
   const companyLogo = String(form.company_logo || "").trim();
-  if (!companyLogo || !/^data:image\/[a-zA-Z]+;base64,/i.test(companyLogo)) errors.company_logo = "Company logo image is required.";
+  if ((!companyLogo && !companyLogoUrl(company)) || (companyLogo && !/^data:image\/[a-zA-Z]+;base64,/i.test(companyLogo))) errors.company_logo = "Company logo image is required.";
   if (!company) errors.company = "Please enter a company name.";
   if (title.length > 240) errors.title = "Use 240 characters or fewer.";
   if (company.length > 200) errors.company = "Use 200 characters or fewer.";
@@ -204,6 +205,9 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
     apply_url: useRef(null),
   };
 
+  const defaultLogo = companyLogoUrl(form.company);
+  const logoPreview = form.company_logo || defaultLogo;
+
   const focusField = (name) => {
     const ref = fieldRefs[name];
     if (!ref?.current) return;
@@ -215,11 +219,12 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
     setForm((f) => ({ ...f, [key]: value }));
     setSubmitError("");
     setErrors((prev) => {
-      if (!prev[key] && !(key === "salary_min" && prev.salary) && !(key === "salary_max" && prev.salary)) {
+      if (!prev[key] && !(key === "company" && prev.company_logo) && !(key === "salary_min" && prev.salary) && !(key === "salary_max" && prev.salary)) {
         return prev;
       }
       const next = { ...prev };
       delete next[key];
+      if (key === "company" && companyLogoUrl(value)) delete next.company_logo;
       if (key === "salary_min" || key === "salary_max") delete next.salary;
       return next;
     });
@@ -311,7 +316,7 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
         id: Date.now(),
         title: form.title.trim(),
         company: form.company.trim(),
-        companyLogo: form.company_logo || getCompanyInitials(form.company),
+        companyLogo: logoPreview || getCompanyInitials(form.company),
         location,
         salary_min: min,
         salary_max: max,
@@ -383,12 +388,12 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
               <label htmlFor="company_logo">Company logo *</label>
               <div className="post-upload">
                 <span className="row-logo">
-                  {form.company_logo ? <img src={form.company_logo} alt="Company logo preview" /> : <BoardIcon name="image" size={20} />}
+                  {logoPreview ? <img src={logoPreview} alt="Company logo preview" /> : <BoardIcon name="image" size={20} />}
                 </span>
                 <label className="post-outline">
                   <BoardIcon name="upload" size={15} />
-                  {isReading ? "Reading..." : form.company_logo ? "Change logo" : "Upload logo"}
-                  <input id="company_logo" ref={fieldRefs.company_logo} type="file" required accept="image/*"
+                  {isReading ? "Reading..." : logoPreview ? "Change logo" : "Upload logo"}
+                  <input id="company_logo" ref={fieldRefs.company_logo} type="file" required={!defaultLogo} accept="image/*"
                     disabled={isReading || isSubmitting} onChange={handleCompanyLogoUpload}
                     aria-invalid={Boolean(errors.company_logo)}
                     aria-describedby={errors.company_logo ? "company_logo-error" : "logo-help"} />
@@ -399,7 +404,7 @@ export default function AddJobPage({ page, setPage, onAddJob, showToast, toast, 
                     update("company_logo", "");
                     update("company_logo_name", "");
                   }}><BoardIcon name="x" /></button>}
-                <small id="logo-help">{form.company_logo_name || "JPG, PNG or WebP · Max 2 MB"}</small>
+                <small id="logo-help">{form.company_logo_name || (defaultLogo ? "Using the company logo" : "JPG, PNG or WebP · Max 2 MB")}</small>
               </div>
               <FieldError name="company_logo" message={errors.company_logo} />
             </div>

@@ -279,6 +279,12 @@
 .source-panel .admin-table :is(th, td) {
   padding: 10px 8px;
 }
+.admin-company-logo {
+  margin-right: 8px;
+  vertical-align: middle;
+  object-fit: contain;
+  border-radius: 4px;
+}
 .source-panel a {
   color: var(--ink);
   font-weight: 500;

@@ -4,6 +4,7 @@ import BoardFooter from "../components/layout/BoardFooter";
 import PageContainer from "../components/layout/PageContainer";
 import { Metrics, WorkspaceTabs } from "../components/layout/Workspace";
 import BoardIcon from "../components/ui/BoardIcon";
+import AdminCompanyLogo from "../components/job/AdminCompanyLogo";
 import "../styles/admin.css";
 import JobSources from "./JobSources";
 import { editJob } from "../services/jobsService";
@@ -144,7 +145,7 @@ export default function AdminPage({
           <li key={job.id} aria-busy={pending === job.id}>
             <div>
               <h2>{job.title}</h2>
-              <p>{[job.company, job.location].filter(Boolean).join(" · ")}</p>
+              <p><AdminCompanyLogo src={job.companyLogo} />{[job.company, job.location].filter(Boolean).join(" · ")}</p>
               <p>{job.category || "Uncategorized"} · {job.sourceProvider || job.sourceName || "Manual"} · Posted {formatDate(job.posted_at)}</p>
               {job.externalJobId && /^https:\/\//i.test(job.sourceUrl) && (
                 <a href={job.sourceUrl} target="_blank" rel="noreferrer">Original listing <BoardIcon name="external-link" size={13} /></a>
