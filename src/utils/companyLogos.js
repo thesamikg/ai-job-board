@@ -1,3 +1,5 @@
+import { isCompanyLogoImage } from "./jobHelpers.js";
+
 // Use exact company names so similarly named employers keep their own branding.
 const companies = [
   "1X Technologies",
@@ -117,4 +119,10 @@ const aliases = new Map([
 export function companyLogoUrl(company) {
   const name = company?.trim().toLowerCase();
   return logos.get(aliases.get(name) || name) || "";
+}
+
+export function cachedCompanyLogo(job) {
+  // Older public listings may load before the network refresh completes.
+  if (isCompanyLogoImage(job?.companyLogo)) return job.companyLogo;
+  return companyLogoUrl(job?.company) || job?.companyLogo || "";
 }

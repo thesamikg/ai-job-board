@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { databaseSource } from "../lib/job-ingestion/config.mjs";
 import { normalizeCandidate } from "../lib/job-ingestion/normalize.mjs";
-import { companyLogoUrl } from "../src/utils/companyLogos.js";
+import { cachedCompanyLogo, companyLogoUrl } from "../src/utils/companyLogos.js";
 
 test("each of the 100 launch companies has a distinct self-hosted WebP", () => {
   const list = readFileSync(new URL("../docs/company-logos.md", import.meta.url), "utf8");
@@ -38,4 +38,13 @@ test("new jobs inherit the registered logo and still require review", () => {
   }, source, "2026-01-02T00:00:00Z");
   assert.equal(job.company_logo, logo);
   assert.equal(job.status, "pending_review");
+});
+
+test("cached jobs with missing logos resolve immediately and keep custom images", () => {
+  const company = "OpenAI";
+  const custom = "https://example.com/upload.webp";
+  assert.equal(cachedCompanyLogo({ company }), companyLogoUrl(company));
+  assert.equal(cachedCompanyLogo({ company, companyLogo: "OP" }), companyLogoUrl(company));
+  assert.equal(cachedCompanyLogo({ company, companyLogo: custom }), custom);
+  assert.equal(cachedCompanyLogo({ company: "Unrelated", companyLogo: "UN" }), "UN");
 });

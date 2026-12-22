@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { JobsPage, DashboardPage, LoginPage, AddJobPage, AdminPage, JobDetailPage } from "./pages";
 import { filterAndSortJobs } from "./utils/filterJobs";
+import { cachedCompanyLogo } from "./utils/companyLogos";
 import { readJobQuery } from "./utils/jobQuery";
 import { fetchJobs, addJob, updateJobStatus, deleteJob } from "./services/jobsService";
 import { subscribeEmail } from "./services/newsletterService";
@@ -131,6 +132,7 @@ function clearLegacyLocalJobCache() {
 function normalizeCachedJob(job) {
   return {
     ...job,
+    companyLogo: cachedCompanyLogo(job),
     posted_at: job?.posted_at ? new Date(job.posted_at) : null,
   };
 }
